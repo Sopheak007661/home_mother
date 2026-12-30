@@ -357,4 +357,16 @@ export const api = {
     apiRequest('/api/settings/appearance/reset', {
       method: 'POST',
     }),
+
+  // App Profile Logo & Public Branding
+  branding: () => apiRequest('/api/branding'),
+  uploadLogo: (formData) =>
+    apiRequest('/api/settings/appearance/logo', {
+      method: 'POST',
+      body: formData,
+    }),
+  deleteLogo: () =>
+    apiRequest('/api/settings/appearance/logo', {
+      method: 'DELETE',
+    }),
 }

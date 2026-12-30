@@ -1,6 +1,7 @@
 import { Lock, LogIn, Mail, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AppearanceBackground } from '../components/AppearanceBackground'
+import { AppLogo } from '../components/AppLogo'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
@@ -61,12 +62,7 @@ export function LoginPage() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
         <div className="surface-card animate-pop-in rounded-3xl border border-slate-200/90 p-6 shadow-xl dark:border-slate-800/90 sm:p-8">
           <div className="flex flex-col items-center text-center">
-            <img
-              src="/icon.svg"
-              alt={t.appName}
-              className="h-20 w-20 rounded-3xl shadow-md"
-              referrerPolicy="no-referrer"
-            />
+            <AppLogo alt={t.appName} className="h-20 w-20 rounded-3xl shadow-md" />
             <h1 className="mt-4 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {t.appName}
             </h1>

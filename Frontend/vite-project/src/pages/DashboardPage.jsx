@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, Share2, Truck, Wallet } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { AppLogo } from '../components/AppLogo'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
@@ -311,12 +312,7 @@ export function DashboardPage({ refreshKey = 0 }) {
             <div className="space-y-4 text-slate-900 sm:space-y-5">
               <div className="flex flex-col gap-3 border-b border-slate-200 pb-3.5 sm:flex-row sm:items-center sm:justify-between sm:pb-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <img
-                    src="/icon.svg"
-                    alt=""
-                    className="h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11"
-                    referrerPolicy="no-referrer"
-                  />
+                  <AppLogo alt="" className="h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11" />
                   <div className="min-w-0">
                     <h2 className="text-base font-bold leading-snug sm:text-lg">{t.appName}</h2>
                     <p className="text-xs text-slate-500">

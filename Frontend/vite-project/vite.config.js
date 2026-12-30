@@ -94,6 +94,21 @@ function staleDevCleanupPlugin() {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//, /^\/sanctum\//, /\/qr-codes\//],
           runtimeCaching: [
+            // Cache public versioned app logo icons so installed PWAs display them offline while picking up updates online.
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/api/branding/logo/'),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'branding-logo-cache',
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             // Never cache API responses, auth cookies, or private QR code images (same-origin or cross-origin VITE_API_URL).
             ...(apiOriginPattern
               ? [

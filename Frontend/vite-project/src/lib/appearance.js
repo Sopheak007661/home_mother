@@ -4,6 +4,10 @@ export const DEFAULT_APPEARANCE = {
   theme_mode: 'light',
   has_background_image: false,
   background_image_url: null,
+  has_app_logo: false,
+  app_logo_version: 0,
+  app_logo_url: null,
+  app_logo_urls: null,
 }
 
 export const DEFAULT_PERSONAL_BG = {

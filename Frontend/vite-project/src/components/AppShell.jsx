@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { useOnlineStatus } from '../hooks/usePWAInstall'
 import { AppearanceBackground } from './AppearanceBackground'
+import { AppLogo } from './AppLogo'
 import { BackgroundMusicBar } from './BackgroundMusicBar'
 import { PWAInstallButton } from './PWAInstallButton'
 
@@ -92,12 +93,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
         className="surface-card fixed inset-y-0 left-0 z-30 hidden w-[92px] flex-col border-r border-slate-200/80 dark:border-slate-800/80 md:flex"
       >
         <div className="flex h-[72px] items-center justify-center border-b border-slate-200/70 px-3 dark:border-slate-800/70">
-          <img
-            src="/icon.svg"
-            alt={t.appName}
-            className="h-11 w-11 rounded-2xl shadow-sm"
-            referrerPolicy="no-referrer"
-          />
+          <AppLogo alt={t.appName} className="h-11 w-11 rounded-2xl shadow-sm" />
         </div>
 
         {isAdmin && (
@@ -175,12 +171,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
         {/* Clean compact top bar */}
         <header className="surface-card sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800/80 sm:px-4 md:h-[72px] md:px-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <img
-              src="/icon.svg"
-              alt={t.appName}
-              className="h-9 w-9 shrink-0 rounded-xl shadow-xs md:hidden"
-              referrerPolicy="no-referrer"
-            />
+            <AppLogo alt={t.appName} className="h-9 w-9 shrink-0 rounded-xl shadow-xs md:hidden" />
             <h1 className="truncate text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg md:text-xl whitespace-nowrap">
               {title}
             </h1>

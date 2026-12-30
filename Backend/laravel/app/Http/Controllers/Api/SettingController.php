@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Setting\UpdateAppearanceRequest;
 use App\Http\Requests\Setting\UpdateExchangeRateRequest;
 use App\Http\Requests\Setting\UploadBackgroundRequest;
+use App\Http\Requests\Setting\UploadLogoRequest;
 use App\Http\Resources\AppearanceSettingResource;
 use App\Http\Resources\SettingResource;
 use App\Models\AppearanceSetting;
 use App\Models\Setting;
 use App\Services\AppearanceImageService;
+use App\Services\AppLogoService;
 use App\Services\AuditLogger;
 use App\Services\MoneyCalculator;
 use Illuminate\Http\Request;
@@ -161,6 +163,54 @@ class SettingController extends Controller
             'background_preset' => $appearance->background_preset,
             'accent_color' => $appearance->accent_color,
             'theme_mode' => $appearance->theme_mode,
+        ]);
+
+        return AppearanceSettingResource::make($appearance);
+    }
+
+    public function uploadLogo(
+        UploadLogoRequest $request,
+        AppLogoService $logoService
+    ): AppearanceSettingResource {
+        $appearance = AppearanceSetting::current();
+        $oldDir = $appearance->app_logo_path;
+
+        $newDir = $logoService->store($request->file('logo'));
+
+        $appearance->app_logo_path = $newDir;
+        $appearance->app_logo_version = ((int) $appearance->app_logo_version) + 1;
+        $appearance->updated_by = $request->user()->id;
+        $appearance->save();
+
+        $logoService->delete($oldDir);
+
+        AuditLogger::log('setting.app_logo_uploaded', $request, [
+            'has_app_logo' => true,
+            'app_logo_version' => $appearance->app_logo_version,
+        ]);
+
+        return AppearanceSettingResource::make($appearance);
+    }
+
+    public function deleteLogo(
+        Request $request,
+        AppLogoService $logoService
+    ): AppearanceSettingResource {
+        $this->authorize('update', Setting::class);
+
+        $appearance = AppearanceSetting::current();
+        $oldDir = $appearance->app_logo_path;
+
+        $appearance->app_logo_path = null;
+        $appearance->app_logo_version = ((int) $appearance->app_logo_version) + 1;
+        $appearance->updated_by = $request->user()->id;
+        $appearance->save();
+
+        $logoService->delete($oldDir);
+
+        AuditLogger::log('setting.app_logo_deleted', $request, [
+            'has_app_logo' => false,
+            'app_logo_version' => $appearance->app_logo_version,
         ]);
 
         return AppearanceSettingResource::make($appearance);

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { AppLogo } from './components/AppLogo'
 import { AppShell } from './components/AppShell'
 import { BackgroundStudioModal } from './components/BackgroundStudio'
 import { SuccessCheckOverlay } from './components/SuccessCheckOverlay'
@@ -95,12 +96,7 @@ function AppContent() {
   if (checking) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
-        <img
-          src="/icon.svg"
-          alt={t.appName}
-          className="h-14 w-14 rounded-2xl shadow-sm"
-          referrerPolicy="no-referrer"
-        />
+        <AppLogo alt={t.appName} className="h-14 w-14 rounded-2xl shadow-sm" />
         <p className="text-base font-semibold">{t.loading}</p>
       </div>
     )

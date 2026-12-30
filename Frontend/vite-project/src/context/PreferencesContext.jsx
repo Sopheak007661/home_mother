@@ -8,12 +8,14 @@ import {
   useState,
 } from 'react'
 import { ambientAudio } from '../lib/ambientAudio'
+import { api } from '../lib/api'
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_MUSIC_PREFS,
   DEFAULT_PERSONAL_BG,
   applyAccentVariables,
 } from '../lib/appearance'
+import { DEFAULT_BRANDING, applyBrandingToDocument } from '../lib/branding'
 import { TRANSLATIONS } from '../lib/i18n'
 import { loadLocalMedia, removeLocalMedia, saveLocalMedia } from '../lib/localMediaStore'
 
@@ -65,6 +67,9 @@ export function PreferencesProvider({ children }) {
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
   })
   const [appearance, setAppearanceState] = useState(DEFAULT_APPEARANCE)
+  const [branding, setBrandingState] = useState(() =>
+    readJsonPref('hm_branding', DEFAULT_BRANDING)
+  )
   const [backgroundPhotoUrl, setBackgroundPhotoUrl] = useState(null)
 
   // Personal UI-only Background Studio preferences (stored locally per browser)
@@ -109,6 +114,32 @@ export function PreferencesProvider({ children }) {
   useEffect(() => {
     applyAccentVariables(appearance.accent_color, darkMode)
   }, [appearance.accent_color, darkMode])
+
+  useEffect(() => {
+    applyBrandingToDocument(branding)
+    writePref('hm_branding', JSON.stringify(branding))
+  }, [branding])
+
+  // Fetch public read-only branding logo on startup so login screen, desktop tabs,
+  // Android Chrome, and iOS Safari home screen icons stay current.
+  useEffect(() => {
+    let active = true
+    api
+      .branding()
+      .then((res) => {
+        if (!active || !res?.data) return
+        setBrandingState({
+          ...DEFAULT_BRANDING,
+          ...res.data,
+        })
+      })
+      .catch(() => {
+        // Keep cached or default logo if API is unreachable
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     writePref('hm_personal_bg', JSON.stringify(personalBg))
@@ -161,6 +192,14 @@ export function PreferencesProvider({ children }) {
     }
   }, [])
 
+  const applyBranding = useCallback((next) => {
+    if (!next) return
+    setBrandingState({
+      ...DEFAULT_BRANDING,
+      ...next,
+    })
+  }, [])
+
   const applySharedAppearance = useCallback((next, syncTheme = true) => {
     if (!next) return
     const merged = {
@@ -170,6 +209,14 @@ export function PreferencesProvider({ children }) {
     setAppearanceState(merged)
     if (syncTheme && (merged.theme_mode === 'dark' || merged.theme_mode === 'light')) {
       setDarkModeState(merged.theme_mode === 'dark')
+    }
+    if (Object.prototype.hasOwnProperty.call(next, 'has_app_logo')) {
+      setBrandingState({
+        has_app_logo: Boolean(next.has_app_logo),
+        app_logo_version: Number(next.app_logo_version) || 0,
+        app_logo_url: next.app_logo_url || null,
+        urls: next.app_logo_urls || next.urls || null,
+      })
     }
   }, [])
 
@@ -318,6 +365,8 @@ export function PreferencesProvider({ children }) {
       toggleDarkMode: () => setDarkModeState((prev) => !prev),
       appearance,
       setAppearance: setAppearanceState,
+      branding,
+      applyBranding,
       backgroundPhotoUrl,
       setBackgroundPhotoUrl,
       applySharedAppearance,
@@ -348,6 +397,8 @@ export function PreferencesProvider({ children }) {
       displayCurrency,
       darkMode,
       appearance,
+      branding,
+      applyBranding,
       backgroundPhotoUrl,
       applySharedAppearance,
       personalBg,

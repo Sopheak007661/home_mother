@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AdminLogoManager } from '../components/AdminLogoManager'
 import { BackgroundStudioPanel } from '../components/BackgroundStudio'
 import { PWAInstallButton } from '../components/PWAInstallButton'
 import { useAuth } from '../context/AuthContext'
@@ -168,6 +169,9 @@ export function SettingsPage({ onSaved }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      {/* Admin-managed App Profile & Home Screen Logo */}
+      <AdminLogoManager onSaved={onSaved} />
+
       {/* Personal Background, Animation & Music Studio (UI-only, available to every user) */}
       <section className="surface-card space-y-5 rounded-3xl border border-slate-200/80 p-4 shadow-sm dark:border-slate-800/80 sm:p-6">
         <div className="flex items-start gap-3">

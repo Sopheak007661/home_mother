@@ -54,6 +54,8 @@ class AppearanceSetting extends Model
         'accent_color',
         'theme_mode',
         'background_image_path',
+        'app_logo_path',
+        'app_logo_version',
         'updated_by',
     ];
 
