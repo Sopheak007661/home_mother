@@ -12,7 +12,7 @@ Authentication: **Laravel Sanctum SPA** (HttpOnly session cookies + CSRF token).
    GET /sanctum/csrf-cookie
    Credentials: include
    ```
-2. Send the `XSRF-TOKEN` cookie value in the `X-XSRF-TOKEN` header on `POST`, `PUT`, `PATCH`, and `DELETE` requests, and always send `credentials: 'include'` (`withCredentials: true` in Axios).
+2. Send the `TRANSPORT-XSRF-TOKEN` cookie value in the `X-XSRF-TOKEN` header on `POST`, `PUT`, `PATCH`, and `DELETE` requests, and always send `credentials: 'include'` (`withCredentials: true` in Axios). The app uses an app-specific CSRF cookie name so it does not collide with `XSRF-TOKEN` cookies from other apps sharing `.spstech.space`.
 3. Login has **no public registration** and is rate-limited to **5 attempts per minute per email + IP**. Wrong email, wrong password, and disabled accounts all return the same generic message:
    ```json
    { "message": "Invalid email or password." }
@@ -23,7 +23,7 @@ Authentication: **Laravel Sanctum SPA** (HttpOnly session cookies + CSRF token).
 
 | Method | Path | Auth / Role | Description |
 |---|---|---|---|
-| `GET` | `/sanctum/csrf-cookie` | Public | Issues `XSRF-TOKEN` cookie for SPA CSRF protection |
+| `GET` | `/sanctum/csrf-cookie` | Public | Issues `TRANSPORT-XSRF-TOKEN` cookie for SPA CSRF protection |
 | `POST` | `/api/auth/login` | Public (`throttle:login`) | Session cookie login (`email`, `password`) |
 | `POST` | `/api/auth/logout` | Auth | Logs out and invalidates session |
 | `GET` | `/api/auth/me` | Auth | Returns current authenticated user |

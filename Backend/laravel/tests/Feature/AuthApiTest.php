@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\PreventRequestForgery;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -126,5 +127,74 @@ class AuthApiTest extends TestCase
     public function test_me_requires_authentication(): void
     {
         $this->getJson('/api/auth/me')->assertStatus(401);
+    }
+
+    public function test_csrf_cookie_uses_app_specific_name_and_sanctum_uses_custom_middleware(): void
+    {
+        $this->assertSame(
+            PreventRequestForgery::class,
+            config('sanctum.middleware.validate_csrf_token'),
+        );
+        $this->assertSame(
+            PreventRequestForgery::class,
+            config('sanctum.middleware.prevent_request_forgery'),
+        );
+
+        $response = $this->withHeaders($this->spaHeaders())
+            ->get('/sanctum/csrf-cookie');
+
+        $response->assertNoContent()
+            ->assertCookie(PreventRequestForgery::COOKIE_NAME)
+            ->assertCookieMissing('XSRF-TOKEN');
+
+        $csrfCookie = collect($response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === PreventRequestForgery::COOKIE_NAME);
+
+        $this->assertNotNull($csrfCookie);
+        $this->assertFalse($csrfCookie->isHttpOnly());
+    }
+
+    public function test_csrf_cookie_value_works_in_x_xsrf_token_header_and_rejects_mismatch(): void
+    {
+        $this->app->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app->make('encrypter')) extends PreventRequestForgery
+        {
+            protected function runningUnitTests()
+            {
+                return false;
+            }
+        });
+
+        $response = $this->withHeaders($this->spaHeaders())
+            ->get('/sanctum/csrf-cookie');
+
+        $response->assertNoContent();
+
+        $cookies = collect($response->headers->getCookies());
+        $csrfCookie = $cookies->first(fn ($cookie) => $cookie->getName() === PreventRequestForgery::COOKIE_NAME);
+        $sessionCookieName = config('session.cookie');
+        $sessionCookie = $cookies->first(fn ($cookie) => $cookie->getName() === $sessionCookieName);
+
+        $this->assertNotNull($csrfCookie);
+        $this->assertNotNull($sessionCookie);
+
+        $this->withUnencryptedCookies([
+            $sessionCookieName => $sessionCookie->getValue(),
+        ])->withHeaders([
+            ...$this->spaHeaders(),
+            'X-XSRF-TOKEN' => $csrfCookie->getValue(),
+        ])->postJson('/api/auth/login', [
+            'email' => 'wrong@example.com',
+            'password' => 'WrongPass123!',
+        ])->assertStatus(422);
+
+        $this->withUnencryptedCookies([
+            $sessionCookieName => $sessionCookie->getValue(),
+        ])->withHeaders([
+            ...$this->spaHeaders(),
+            'X-XSRF-TOKEN' => 'invalid-token-from-another-app',
+        ])->postJson('/api/auth/login', [
+            'email' => 'wrong@example.com',
+            'password' => 'WrongPass123!',
+        ])->assertStatus(419);
     }
 }

@@ -1,4 +1,5 @@
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const CSRF_COOKIE_NAME = 'TRANSPORT-XSRF-TOKEN'
 
 export class ApiError extends Error {
   constructor(status, message, errors = null) {
@@ -49,7 +50,7 @@ export async function ensureCsrfCookie() {
   const headers = {
     Accept: 'application/json',
   }
-  const xsrf = getCookie('XSRF-TOKEN')
+  const xsrf = getCookie(CSRF_COOKIE_NAME)
   if (xsrf) {
     headers['X-XSRF-TOKEN'] = xsrf
   }
@@ -75,7 +76,7 @@ export async function apiRequest(path, options = {}, retriedCsrf = false) {
   const method = (options.method || 'GET').toUpperCase()
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method)
 
-  if (isMutation && !getCookie('XSRF-TOKEN')) {
+  if (isMutation && !getCookie(CSRF_COOKIE_NAME)) {
     try {
       await ensureCsrfCookie()
     } catch {
@@ -88,7 +89,7 @@ export async function apiRequest(path, options = {}, retriedCsrf = false) {
     ...(options.headers || {}),
   }
 
-  const xsrf = getCookie('XSRF-TOKEN')
+  const xsrf = getCookie(CSRF_COOKIE_NAME)
   if (xsrf) {
     headers['X-XSRF-TOKEN'] = xsrf
   }
@@ -205,7 +206,7 @@ export const api = {
     const headers = {
       Accept: 'image/*',
     }
-    const xsrf = getCookie('XSRF-TOKEN')
+    const xsrf = getCookie(CSRF_COOKIE_NAME)
     if (xsrf) {
       headers['X-XSRF-TOKEN'] = xsrf
     }
