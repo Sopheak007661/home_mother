@@ -5,17 +5,26 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
 use Laravel\Sanctum\Sanctum;
 
-$defaultFrontendDomains = array_values(array_filter(array_map(
-    static function (string $url): ?string {
-        $url = trim($url);
-        if ($url === '') {
-            return null;
-        }
-        $host = parse_url($url, PHP_URL_HOST);
-        $port = parse_url($url, PHP_URL_PORT);
+$normalizeDomain = static function (string $value): ?string {
+    $value = trim($value);
+    if ($value === '') {
+        return null;
+    }
+
+    if (str_contains($value, '://')) {
+        $host = parse_url($value, PHP_URL_HOST);
+        $port = parse_url($value, PHP_URL_PORT);
 
         return $host ? ($port ? "{$host}:{$port}" : $host) : null;
-    },
+    }
+
+    $value = trim(explode('/', $value)[0]);
+
+    return $value !== '' ? $value : null;
+};
+
+$defaultFrontendDomains = array_values(array_filter(array_map(
+    $normalizeDomain,
     explode(',', (string) env('FRONTEND_URL', 'http://localhost:5173')),
 )));
 
@@ -30,7 +39,7 @@ $statefulDomains = $rawStateful !== ''
 
 return [
     'stateful' => array_values(array_filter(array_unique(array_map(
-        'trim',
+        $normalizeDomain,
         explode(',', $statefulDomains),
     )))),
 

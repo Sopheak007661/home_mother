@@ -156,7 +156,20 @@ return [
     |
     */
 
-    'domain' => env('SESSION_DOMAIN'),
+    'domain' => (static function (): ?string {
+        $raw = env('SESSION_DOMAIN');
+        if ($raw === null) {
+            return null;
+        }
+        $domain = trim((string) $raw);
+        if ($domain === '' || strtolower($domain) === 'null') {
+            return null;
+        }
+        $domain = preg_replace('#^https?://#i', '', $domain) ?? $domain;
+        $domain = trim(explode('/', $domain)[0]);
+
+        return $domain !== '' ? $domain : null;
+    })(),
 
     /*
     |--------------------------------------------------------------------------
