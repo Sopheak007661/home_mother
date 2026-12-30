@@ -248,12 +248,12 @@ export function UsersPage() {
                 </div>
 
                 {canManage && (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                     <button
                       type="button"
                       disabled={togglingUserId === u.id}
                       onClick={() => handleToggleStatus(u)}
-                      className="min-h-[48px] flex-1 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:flex-none"
+                      className="min-h-[48px] w-full whitespace-nowrap rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-auto"
                     >
                       {togglingUserId === u.id
                         ? t.saving
@@ -268,9 +268,9 @@ export function UsersPage() {
                         setNewPassword('')
                         setConfirmPassword('')
                       }}
-                      className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:flex-none"
+                      className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-auto"
                     >
-                      <KeyRound className="h-4 w-4" aria-hidden="true" />
+                      <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{t.resetPassword}</span>
                     </button>
                   </div>
@@ -291,14 +291,14 @@ export function UsersPage() {
             onSubmit={handleResetPassword}
             className="animate-pop-in w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="min-w-0 truncate text-lg font-bold text-slate-900 dark:text-slate-100">
                 {t.resetPassword} · {resetTarget.name}
               </h3>
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}
-                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                 aria-label={t.close}
               >
                 <X className="h-5 w-5" />

@@ -72,7 +72,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
   }
 
   return (
-    <div className="relative min-h-screen text-slate-900 dark:text-slate-100">
+    <div className="relative min-h-screen overflow-x-clip text-slate-900 dark:text-slate-100">
       <AppearanceBackground />
 
       {/* Desktop friendly colorful icon sidebar */}
@@ -149,24 +149,24 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
       {/* Main viewport */}
       <div className="flex min-h-screen flex-col md:pl-[92px]">
         {/* Clean compact top bar */}
-        <header className="surface-card sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-slate-200/80 px-4 dark:border-slate-800/80 md:h-[72px] md:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="surface-card sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800/80 sm:px-4 md:h-[72px] md:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <img
               src="/icon.svg"
               alt={t.appName}
               className="h-9 w-9 shrink-0 rounded-xl shadow-xs md:hidden"
               referrerPolicy="no-referrer"
             />
-            <h1 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100 md:text-xl whitespace-nowrap">
+            <h1 className="truncate text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg md:text-xl whitespace-nowrap">
               {title}
             </h1>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={toggleCurrency}
-              className="inline-flex min-h-[48px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0 tabular-nums"
+              className="inline-flex min-h-[44px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 sm:min-h-[48px] sm:px-3 whitespace-nowrap shrink-0 tabular-nums"
               title={t.currencyDisplayLabel}
             >
               {displayCurrency === 'USD' ? '$' : '៛'}
@@ -175,7 +175,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex min-h-[48px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 sm:min-h-[48px] sm:px-3 whitespace-nowrap shrink-0"
               title={t.languageLabel}
             >
               {lang === 'km' ? 'ខ្មែរ' : 'EN'}
@@ -183,7 +183,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
             <button
               type="button"
               onClick={toggleDarkMode}
-              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl border border-slate-200/90 bg-white/80 text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 shrink-0"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border border-slate-200/90 bg-white/80 text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 sm:min-h-[48px] sm:min-w-[48px] shrink-0"
               aria-label={darkMode ? t.lightMode : t.darkMode}
               title={darkMode ? t.lightMode : t.darkMode}
             >
@@ -343,7 +343,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
             className="animate-slide-up pb-safe w-full max-w-lg rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
                   {user?.name}
@@ -355,7 +355,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 aria-label={t.close}
               >
                 <X className="h-5 w-5" />

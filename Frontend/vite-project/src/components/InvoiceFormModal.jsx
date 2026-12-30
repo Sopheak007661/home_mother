@@ -175,16 +175,16 @@ export function InvoiceFormModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="animate-slide-up flex max-h-[94vh] w-full max-w-2xl flex-col rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl">
+      <div className="animate-slide-up flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 dark:border-slate-800 sm:px-5 sm:py-4">
+          <h2 className="min-w-0 truncate text-lg font-bold text-slate-900 dark:text-slate-100">
             {isEditing ? `${t.editInvoice} · ${invoice.invoice_no}` : t.newInvoice}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 sm:min-h-[48px] sm:min-w-[48px]"
             aria-label={t.close}
           >
             <X className="h-5 w-5" />
@@ -192,7 +192,7 @@ export function InvoiceFormModal({
         </div>
 
         {/* Visual 3-step indicator */}
-        <div className="grid grid-cols-3 gap-2 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/40">
+        <div className="grid grid-cols-3 gap-1.5 border-b border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40 sm:gap-2 sm:px-5 sm:py-3">
           {steps.map((s) => {
             const Icon = s.icon
             const active = step === s.id
@@ -206,7 +206,7 @@ export function InvoiceFormModal({
                     setStep(s.id)
                   }
                 }}
-                className={`flex min-h-[50px] items-center justify-center gap-2 rounded-2xl px-2 text-sm font-bold transition-all ${
+                className={`flex min-h-[46px] min-w-0 items-center justify-center gap-1 rounded-2xl px-1.5 text-xs font-bold transition-all sm:min-h-[50px] sm:gap-2 sm:px-2 sm:text-sm ${
                   active
                     ? 'btn-accent shadow-sm'
                     : done
@@ -215,9 +215,9 @@ export function InvoiceFormModal({
                 }`}
               >
                 {done ? (
-                  <Check className="h-5 w-5 shrink-0 stroke-[2.6]" aria-hidden="true" />
+                  <Check className="h-4 w-4 shrink-0 stroke-[2.6] sm:h-5 sm:w-5" aria-hidden="true" />
                 ) : (
-                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <Icon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
                 )}
                 <span className="truncate">{s.label}</span>
               </button>
@@ -226,7 +226,7 @@ export function InvoiceFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
             {error && (
               <div
                 role="alert"
@@ -530,7 +530,7 @@ export function InvoiceFormModal({
           </div>
 
           {/* Footer actions */}
-          <div className="pb-safe flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="pb-safe flex items-center justify-between gap-2.5 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:gap-3 sm:px-5 sm:py-4">
             {step > 1 ? (
               <button
                 type="button"

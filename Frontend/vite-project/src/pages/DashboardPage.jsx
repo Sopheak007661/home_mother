@@ -202,7 +202,7 @@ export function DashboardPage({ refreshKey = 0 }) {
         <button
           type="button"
           onClick={() => setShareOpen(true)}
-          className="surface-card inline-flex min-h-[50px] items-center gap-2.5 rounded-2xl border border-slate-300/90 px-5 text-base font-bold text-slate-800 shadow-xs transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="surface-card inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-2xl border border-slate-300/90 px-5 text-base font-bold text-slate-800 shadow-xs transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800 sm:w-auto"
         >
           <Share2 className="h-5 w-5" aria-hidden="true" />
           <span>{t.shareTable}</span>
@@ -308,65 +308,100 @@ export function DashboardPage({ refreshKey = 0 }) {
             filename="transport-summary-report"
             onClose={() => setShareOpen(false)}
           >
-            <div className="space-y-5 text-slate-900">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-                <div className="flex items-center gap-3">
+            <div className="space-y-4 text-slate-900 sm:space-y-5">
+              <div className="flex flex-col gap-3 border-b border-slate-200 pb-3.5 sm:flex-row sm:items-center sm:justify-between sm:pb-4">
+                <div className="flex min-w-0 items-center gap-3">
                   <img
                     src="/icon.svg"
                     alt=""
-                    className="h-11 w-11 rounded-xl"
+                    className="h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11"
                     referrerPolicy="no-referrer"
                   />
-                  <div>
-                    <h2 className="text-lg font-bold">{t.appName}</h2>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold leading-snug sm:text-lg">{t.appName}</h2>
                     <p className="text-xs text-slate-500">
                       {t.revenueByMonth} · {t.revenueByDestination}
                     </p>
                   </div>
                 </div>
-                <div className="text-right text-sm tabular-nums">
-                  <p className="font-bold">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm tabular-nums sm:block sm:shrink-0 sm:bg-transparent sm:p-0 sm:text-right">
+                  <p className="font-bold whitespace-nowrap">
                     {t.totalAmount}: {money(data.total_usd)}
                   </p>
-                  <p className="font-semibold text-emerald-700">
+                  <p className="font-semibold text-emerald-700 whitespace-nowrap">
                     {t.paid}: {money(data.paid_usd)}
                   </p>
-                  <p className="font-semibold text-orange-700">
+                  <p className="font-semibold text-orange-700 whitespace-nowrap">
                     {t.unpaid}: {money(data.unpaid_usd)}
                   </p>
                 </div>
               </div>
 
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-300 bg-slate-50 text-left">
-                    <th className="px-3 py-2">{t.destination}</th>
-                    <th className="px-3 py-2 text-right">{t.tripCount}</th>
-                    <th className="px-3 py-2 text-right">{t.paid}</th>
-                    <th className="px-3 py-2 text-right">{t.unpaid}</th>
-                    <th className="px-3 py-2 text-right">{t.total}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.by_destination || []).map((row) => (
-                    <tr key={row.province_id} className="border-b border-slate-200">
-                      <td className="px-3 py-2">{lang === 'km' ? row.name_km : row.name_en}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {formatNumber(row.item_count, lang)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-medium text-emerald-700 tabular-nums">
-                        {money(row.paid_usd)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-medium text-orange-700 tabular-nums">
-                        {money(row.unpaid_usd)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-bold tabular-nums">
+              {/* Mobile summary rows */}
+              <div className="space-y-2.5 sm:hidden">
+                {(data.by_destination || []).map((row) => (
+                  <div
+                    key={row.province_id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-sm"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="min-w-0 truncate font-bold text-slate-900">
+                        {lang === 'km' ? row.name_km : row.name_en}
+                      </p>
+                      <p className="shrink-0 font-bold text-slate-900 tabular-nums whitespace-nowrap">
                         {money(row.total_usd)}
-                      </td>
+                      </p>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs tabular-nums">
+                      <span className="text-slate-600">
+                        {formatNumber(row.item_count, lang)} {t.tripCount}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <span className="font-semibold text-emerald-700">
+                          {t.paid}: {money(row.paid_usd)}
+                        </span>
+                        <span className="font-semibold text-orange-700">
+                          {t.unpaid}: {money(row.unpaid_usd)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Tablet / Desktop table */}
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-300 bg-slate-50 text-left">
+                      <th className="px-3 py-2">{t.destination}</th>
+                      <th className="px-3 py-2 text-right">{t.tripCount}</th>
+                      <th className="px-3 py-2 text-right">{t.paid}</th>
+                      <th className="px-3 py-2 text-right">{t.unpaid}</th>
+                      <th className="px-3 py-2 text-right">{t.total}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(data.by_destination || []).map((row) => (
+                      <tr key={row.province_id} className="border-b border-slate-200">
+                        <td className="px-3 py-2">{lang === 'km' ? row.name_km : row.name_en}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {formatNumber(row.item_count, lang)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-medium text-emerald-700 tabular-nums whitespace-nowrap">
+                          {money(row.paid_usd)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-medium text-orange-700 tabular-nums whitespace-nowrap">
+                          {money(row.unpaid_usd)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-bold tabular-nums whitespace-nowrap">
+                          {money(row.total_usd)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </ShareExportModal>
         </Suspense>
