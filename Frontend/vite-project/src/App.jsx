@@ -47,10 +47,10 @@ function AppContent() {
   const [suggestions, setSuggestions] = useState({ customers: [], plates: [], goods: [] })
   const [newInvoiceOpen, setNewInvoiceOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [suggestionsKey, setSuggestionsKey] = useState(0)
   const [successInfo, setSuccessInfo] = useState(null)
 
-  // Fetch provinces & lightweight suggestions once per session (not on every page refresh).
-  // Refresh suggestions only after an invoice is created or updated.
+  // Fetch provinces once per admin session.
   useEffect(() => {
     if (!user || !isAdmin) return undefined
     let active = true
@@ -79,7 +79,7 @@ function AppContent() {
 
   useEffect(() => {
     loadSuggestions()
-  }, [loadSuggestions, refreshKey])
+  }, [loadSuggestions, suggestionsKey])
 
   const notifySuccess = useCallback(
     (subtitle) => {
@@ -126,6 +126,7 @@ function AppContent() {
   const handleGlobalSaved = () => {
     setNewInvoiceOpen(false)
     setRefreshKey((k) => k + 1)
+    setSuggestionsKey((k) => k + 1)
     notifySuccess(t.invoiceSavedSubtitle)
   }
 
@@ -146,7 +147,11 @@ function AppContent() {
               suggestions={suggestions}
               onSaved={() => {
                 setRefreshKey((k) => k + 1)
+                setSuggestionsKey((k) => k + 1)
                 notifySuccess(t.invoiceSavedSubtitle)
+              }}
+              onDataChanged={() => {
+                setRefreshKey((k) => k + 1)
               }}
               onOpenNew={() => setNewInvoiceOpen(true)}
             />

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, setUnauthorizedHandler } from '../lib/api'
 import { DEFAULT_APPEARANCE } from '../lib/appearance'
+import { clearDashboardCache } from '../lib/dashboardCache'
 import { usePreferences } from './PreferencesContext'
 
 const AuthContext = createContext(null)
@@ -36,6 +37,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      clearDashboardCache()
       setUser((current) => {
         if (current) {
           setSessionExpired(true)
@@ -53,9 +55,11 @@ export function AuthProvider({ children }) {
       try {
         const res = await api.me()
         if (!active) return
-        setUser(res?.data ?? null)
-        if (res?.data) {
-          await Promise.all([refreshExchangeRate(), refreshAppearance()])
+        const nextUser = res?.data ?? null
+        setUser(nextUser)
+        if (nextUser) {
+          // Do not block dashboard mount on secondary settings requests.
+          void Promise.all([refreshExchangeRate(), refreshAppearance()])
         }
       } catch {
         if (active) setUser(null)
@@ -75,7 +79,8 @@ export function AuthProvider({ children }) {
       setSessionExpired(false)
       setUser(nextUser)
       if (nextUser) {
-        await Promise.all([refreshExchangeRate(), refreshAppearance()])
+        // Run settings refreshes in parallel with Dashboard instead of blocking navigation.
+        void Promise.all([refreshExchangeRate(), refreshAppearance()])
       }
       return nextUser
     },
@@ -88,6 +93,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Even if cookie already expired, clear local React state
     } finally {
+      clearDashboardCache()
       setUser(null)
       setSessionExpired(false)
       applySharedAppearance(DEFAULT_APPEARANCE, false)

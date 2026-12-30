@@ -1,8 +1,8 @@
 import { Lock, LogIn, Mail, Moon, Sun } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
-import { getErrorMessage } from '../lib/api'
+import { api, getErrorMessage } from '../lib/api'
 import { getPreset } from '../lib/appearance'
 
 export function LoginPage() {
@@ -12,6 +12,10 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.prefetchCsrfCookie()
+  }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()

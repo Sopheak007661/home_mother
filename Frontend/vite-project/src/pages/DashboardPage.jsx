@@ -3,6 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
+import { readDashboardCache, writeDashboardCache } from '../lib/dashboardCache'
 import { formatFromUsd, formatMonth, formatNumber, toChartNumber } from '../lib/format'
 
 const DashboardCharts = lazy(() =>
@@ -13,25 +14,36 @@ const ShareExportModal = lazy(() =>
 )
 
 export function DashboardPage({ refreshKey = 0 }) {
-  const { exchangeRate } = useAuth()
+  const { user, exchangeRate } = useAuth()
   const { lang, displayCurrency, darkMode, t } = usePreferences()
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const userId = user?.id ?? null
+  const [data, setData] = useState(() => readDashboardCache(userId)?.data ?? null)
+  const [loading, setLoading] = useState(() => !readDashboardCache(userId)?.data)
   const [error, setError] = useState('')
   const [shareOpen, setShareOpen] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
+    const cached = readDashboardCache(userId)?.data ?? null
+    if (!cached) {
+      setLoading(true)
+    }
     setError('')
     try {
       const res = await api.dashboard()
-      setData(res?.data ?? null)
+      const fresh = res?.data ?? null
+      setData(fresh)
+      if (fresh && userId) {
+        writeDashboardCache(userId, fresh)
+      }
     } catch (err) {
-      setError(getErrorMessage(err, t))
+      // Keep showing cached data if a background refresh fails transiently.
+      if (!cached) {
+        setError(getErrorMessage(err, t))
+      }
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [userId, t])
 
   useEffect(() => {
     load()

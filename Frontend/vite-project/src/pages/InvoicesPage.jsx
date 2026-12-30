@@ -29,6 +29,7 @@ export function InvoicesPage({
   provinces = [],
   suggestions = { customers: [], plates: [], goods: [] },
   onSaved,
+  onDataChanged,
   onOpenNew,
 }) {
   const { isAdmin, exchangeRate } = useAuth()
@@ -101,6 +102,7 @@ export function InvoicesPage({
         setViewing(updated)
         setInvoices((prev) => prev.map((inv) => (inv.id === updated.id ? updated : inv)))
       }
+      onDataChanged?.()
     } catch (err) {
       setActionError(getErrorMessage(err, t))
     } finally {
@@ -117,6 +119,7 @@ export function InvoicesPage({
       setDeleteTarget(null)
       if (viewing?.id === deleteTarget.id) setViewing(null)
       loadInvoices()
+      onDataChanged?.()
     } catch (err) {
       setActionError(getErrorMessage(err, t))
       setDeleteTarget(null)

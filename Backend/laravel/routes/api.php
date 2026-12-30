@@ -42,10 +42,17 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('api.invoices.index');
     Route::get('/invoices/suggestions', [InvoiceController::class, 'suggestions'])->name('api.invoices.suggestions');
     Route::post('/invoices', [InvoiceController::class, 'store'])->name('api.invoices.store');
-    Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('api.invoices.show');
-    Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->name('api.invoices.update');
-    Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->name('api.invoices.destroy');
+    Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])
+        ->whereNumber('invoice')
+        ->name('api.invoices.show');
+    Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])
+        ->whereNumber('invoice')
+        ->name('api.invoices.update');
+    Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])
+        ->whereNumber('invoice')
+        ->name('api.invoices.destroy');
     Route::patch('/invoices/{invoice}/items/{item}/payment', [InvoiceController::class, 'updateItemPayment'])
+        ->whereNumber(['invoice', 'item'])
         ->name('api.invoices.items.payment');
 
     Route::get('/qr-codes', [QrCodeController::class, 'index'])->name('api.qr-codes.index');

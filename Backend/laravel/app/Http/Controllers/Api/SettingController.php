@@ -51,7 +51,7 @@ class SettingController extends Controller
     {
         $this->authorize('viewAny', Setting::class);
 
-        return AppearanceSettingResource::make(AppearanceSetting::current());
+        return AppearanceSettingResource::make(AppearanceSetting::currentOrDefault());
     }
 
     public function updateAppearance(UpdateAppearanceRequest $request): AppearanceSettingResource
@@ -102,7 +102,7 @@ class SettingController extends Controller
     {
         $this->authorize('viewAny', Setting::class);
 
-        $appearance = AppearanceSetting::current();
+        $appearance = AppearanceSetting::currentOrDefault();
         abort_if(empty($appearance->background_image_path), 404);
 
         $fullPath = $imageService->resolvePrivatePath($appearance->background_image_path);

@@ -209,8 +209,14 @@ export function getErrorMessage(error, t) {
 
 export const api = {
   // Auth
+  prefetchCsrfCookie: () => {
+    if (getCookie(CSRF_COOKIE_NAME)) return Promise.resolve()
+    return ensureCsrfCookie().catch(() => {})
+  },
   login: async (email, password) => {
-    await ensureCsrfCookie()
+    if (!getCookie(CSRF_COOKIE_NAME)) {
+      await ensureCsrfCookie()
+    }
     return apiRequest('/api/auth/login', {
       method: 'POST',
       body: { email, password },

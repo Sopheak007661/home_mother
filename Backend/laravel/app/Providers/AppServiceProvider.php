@@ -13,7 +13,9 @@ use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -49,6 +51,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(QrCode::class, QrCodePolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Setting::class, SettingPolicy::class);
+
+        DB::whenQueryingForLongerThan(500, function ($connection, $event): void {
+            Log::warning('Slow SQL query detected', [
+                'connection' => $connection->getName(),
+                'sql' => $event->sql,
+                'time_ms' => $event->time,
+            ]);
+        });
 
         RateLimiter::for('login', function (Request $request): Limit {
             $email = Str::lower(trim((string) $request->input('email', '')));

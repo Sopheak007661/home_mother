@@ -76,4 +76,22 @@ class AppearanceSetting extends Model
             ]
         );
     }
+
+    /**
+     * Return saved appearance settings or in-memory defaults (no DB write on GET).
+     */
+    public static function currentOrDefault(): self
+    {
+        $defaults = [
+            'background_preset' => self::DEFAULT_PRESET,
+            'accent_color' => self::DEFAULT_ACCENT,
+            'theme_mode' => self::DEFAULT_THEME_MODE,
+        ];
+
+        try {
+            return static::query()->find(1) ?? new static($defaults);
+        } catch (\Throwable) {
+            return new static($defaults);
+        }
+    }
 }
