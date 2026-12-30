@@ -1,7 +1,8 @@
 import {
   CheckCircle2,
-  Circle,
+  Clock,
   Eye,
+  Filter,
   Pencil,
   Plus,
   Search,
@@ -18,15 +19,21 @@ import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
 import { formatDate, formatFromUsd, formatNativeMoney, formatNumber } from '../lib/format'
 
-export function InvoicesPage() {
+export function InvoicesPage({
+  refreshKey = 0,
+  provinces = [],
+  suggestions = { customers: [], plates: [], goods: [] },
+  onSaved,
+  onOpenNew,
+}) {
   const { isAdmin, exchangeRate } = useAuth()
   const { lang, displayCurrency, t } = usePreferences()
 
   const [invoices, setInvoices] = useState([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
-  const [provinces, setProvinces] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
 
   const [search, setSearch] = useState('')
   const [fromDate, setFromDate] = useState('')
@@ -34,8 +41,7 @@ export function InvoicesPage() {
   const [currencyFilter, setCurrencyFilter] = useState('')
   const [page, setPage] = useState(1)
 
-  const [formTarget, setFormTarget] = useState(null) // undefined = closed, null = create, obj = edit
-  const [formOpen, setFormOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState(null)
   const [viewing, setViewing] = useState(null)
   const [sharing, setSharing] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -65,14 +71,7 @@ export function InvoicesPage() {
 
   useEffect(() => {
     loadInvoices()
-  }, [loadInvoices])
-
-  useEffect(() => {
-    api
-      .provinces()
-      .then((res) => setProvinces(res?.data || []))
-      .catch(() => {})
-  }, [])
+  }, [loadInvoices, refreshKey])
 
   const clearFilters = () => {
     setSearch('')
@@ -81,6 +80,8 @@ export function InvoicesPage() {
     setCurrencyFilter('')
     setPage(1)
   }
+
+  const hasFilters = Boolean(search || fromDate || toDate || currencyFilter)
 
   const handleToggleItemPaid = async (invoice, item) => {
     setActionError('')
@@ -114,28 +115,42 @@ export function InvoicesPage() {
     }
   }
 
-  const statusText = (status) => {
-    if (status === 'paid') return { label: t.paid, cls: 'text-emerald-700 dark:text-emerald-400' }
-    if (status === 'partial') return { label: t.partial, cls: 'text-amber-700 dark:text-amber-400' }
-    return { label: t.unpaid, cls: 'text-red-700 dark:text-red-400' }
+  const renderStatusBadge = (status) => {
+    if (status === 'paid') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-bold text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t.paid}</span>
+        </span>
+      )
+    }
+    if (status === 'partial') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+          <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t.partial}</span>
+        </span>
+      )
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1.5 text-sm font-bold text-orange-800 dark:bg-orange-950/80 dark:text-orange-300">
+        <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>{t.unpaid}</span>
+      </span>
+    )
   }
 
   const displayInvoiceTotal = (inv) =>
-    displayCurrency === 'KHR'
-      ? formatFromUsd(inv.total_fee_usd, 'KHR', inv.exchange_rate || exchangeRate, lang)
-      : formatFromUsd(inv.total_fee_usd, 'USD', inv.exchange_rate || exchangeRate, lang)
+    formatFromUsd(inv.total_fee_usd, displayCurrency, inv.exchange_rate || exchangeRate, lang)
 
   return (
     <div className="space-y-5">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-end">
-        <div className="flex-1">
-          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-            {t.search}
-          </label>
-          <div className="relative">
+      {/* Friendly search & filter card */}
+      <div className="surface-card space-y-3 rounded-3xl border border-slate-200/80 p-4 shadow-sm dark:border-slate-800/80">
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
@@ -146,367 +161,450 @@ export function InvoicesPage() {
                 setPage(1)
               }}
               placeholder={t.searchPlaceholder}
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+              className="min-h-[52px] w-full rounded-2xl border border-slate-300 bg-white pl-11 pr-4 text-base dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-              {t.fromDate}
-            </label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setFromDate(e.target.value)
-                setPage(1)
-              }}
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-              {t.toDate}
-            </label>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => {
-                setToDate(e.target.value)
-                setPage(1)
-              }}
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
-            />
-          </div>
-          <div className="col-span-2 sm:col-span-1">
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-              {t.currency}
-            </label>
-            <select
-              value={currencyFilter}
-              onChange={(e) => {
-                setCurrencyFilter(e.target.value)
-                setPage(1)
-              }}
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
-            >
-              <option value="">{t.allCurrencies}</option>
-              <option value="USD">USD</option>
-              <option value="KHR">KHR</option>
-            </select>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            className={`inline-flex min-h-[52px] min-w-[52px] shrink-0 items-center justify-center gap-2 rounded-2xl border px-3.5 text-sm font-bold transition-colors ${
+              showFilters || fromDate || toDate || currencyFilter
+                ? 'accent-soft-bg border-transparent'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+            aria-label={t.filterBtn}
+          >
+            <Filter className="h-5 w-5" aria-hidden="true" />
+            <span className="hidden sm:inline">{t.filterBtn}</span>
+          </button>
 
-        <div className="flex items-center gap-2">
-          {(search || fromDate || toDate || currencyFilter) && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap"
-            >
-              {t.clear}
-            </button>
-          )}
           {isAdmin && (
             <button
               type="button"
-              onClick={() => {
-                setFormTarget(null)
-                setFormOpen(true)
-              }}
-              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 whitespace-nowrap shrink-0"
+              onClick={onOpenNew}
+              className="btn-accent hidden min-h-[52px] shrink-0 items-center gap-2 rounded-2xl px-5 text-base font-bold shadow-sm md:inline-flex"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
               <span>{t.newInvoice}</span>
             </button>
           )}
         </div>
+
+        {(showFilters || fromDate || toDate || currencyFilter) && (
+          <div className="animate-slide-up grid grid-cols-1 gap-3 border-t border-slate-200/80 pt-3 dark:border-slate-800/80 sm:grid-cols-3 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                {t.fromDate}
+              </label>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value)
+                  setPage(1)
+                }}
+                className="min-h-[48px] w-full rounded-2xl border border-slate-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                {t.toDate}
+              </label>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value)
+                  setPage(1)
+                }}
+                className="min-h-[48px] w-full rounded-2xl border border-slate-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-400">
+                {t.currency}
+              </label>
+              <select
+                value={currencyFilter}
+                onChange={(e) => {
+                  setCurrencyFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="min-h-[48px] w-full rounded-2xl border border-slate-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value="">{t.allCurrencies}</option>
+                <option value="USD">USD ($)</option>
+                <option value="KHR">KHR (៛)</option>
+              </select>
+            </div>
+            {hasFilters && (
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="min-h-[48px] w-full rounded-2xl border border-slate-300 bg-slate-100 px-4 text-sm font-bold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  {t.clear}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {actionError && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-base font-medium text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
         >
           {actionError}
         </div>
       )}
 
-      {/* List */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        {loading ? (
-          <div className="space-y-3 p-5">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="p-8 text-center">
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      {/* Loading / Error / Empty states */}
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="surface-card h-28 animate-pulse rounded-3xl border border-slate-200/80 dark:border-slate-800/80"
+            />
+          ))}
+        </div>
+      ) : error ? (
+        <div className="surface-card rounded-3xl border border-red-200 p-8 text-center shadow-sm dark:border-red-900">
+          <p className="text-base font-medium text-red-700 dark:text-red-300">{error}</p>
+          <button
+            type="button"
+            onClick={loadInvoices}
+            className="btn-accent mt-4 min-h-[50px] rounded-2xl px-6 text-base font-bold"
+          >
+            {t.retry}
+          </button>
+        </div>
+      ) : invoices.length === 0 ? (
+        <div className="surface-card rounded-3xl border border-slate-200/80 p-10 text-center shadow-sm dark:border-slate-800/80">
+          <p className="text-lg font-bold text-slate-600 dark:text-slate-300">{t.noInvoices}</p>
+          {isAdmin && (
             <button
               type="button"
-              onClick={loadInvoices}
-              className="mt-4 min-h-[42px] rounded-lg bg-teal-700 px-4 text-sm font-medium text-white hover:bg-teal-800"
+              onClick={onOpenNew}
+              className="btn-accent mt-5 inline-flex min-h-[52px] items-center gap-2 rounded-2xl px-6 text-base font-bold shadow-sm"
             >
-              {t.retry}
+              <Plus className="h-5 w-5" aria-hidden="true" />
+              <span>{t.newInvoice}</span>
             </button>
-          </div>
-        ) : invoices.length === 0 ? (
-          <div className="p-10 text-center">
-            <p className="text-sm text-slate-600 dark:text-slate-400">{t.noInvoices}</p>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFormTarget(null)
-                  setFormOpen(true)
-                }}
-                className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Mobile-first friendly invoice cards */}
+          <div className="space-y-3 lg:hidden">
+            {invoices.map((inv) => (
+              <article
+                key={inv.id}
+                className="surface-card animate-slide-up rounded-3xl border border-slate-200/80 p-4 shadow-sm dark:border-slate-800/80"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{t.newInvoice}</span>
-              </button>
-            )}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
+                      {inv.customer_name}
+                    </h3>
+                    <p className="mt-0.5 text-sm font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                      {inv.invoice_no} · {formatDate(inv.invoice_date, lang)}
+                    </p>
+                  </div>
+                  {renderStatusBadge(inv.payment_status)}
+                </div>
+
+                <div className="mt-3 flex items-baseline justify-between border-t border-slate-200/70 pt-3 dark:border-slate-800/70">
+                  <span className="text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                    {formatNumber(inv.items?.length || 0, lang)} {t.tripCount}
+                  </span>
+                  <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
+                    {displayInvoiceTotal(inv)}
+                  </span>
+                </div>
+
+                <div className="mt-3 grid grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewing(inv)}
+                    className="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                    aria-label={t.view}
+                    title={t.view}
+                  >
+                    <Eye className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSharing(inv)}
+                    className="accent-soft-bg inline-flex min-h-[48px] items-center justify-center rounded-2xl"
+                    aria-label={t.shareInvoice}
+                    title={t.shareInvoice}
+                  >
+                    <Share2 className="h-5 w-5" />
+                  </button>
+                  {isAdmin && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setEditTarget(inv)}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                        aria-label={t.edit}
+                        title={t.edit}
+                      >
+                        <Pencil className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(inv)}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-400"
+                        aria-label={t.delete}
+                        title={t.delete}
+                      >
+                        <Trash2 className="h-5 w-5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                <tr>
-                  <th className="px-4 py-3">{t.invoiceNo}</th>
-                  <th className="px-4 py-3">{t.invoiceDate}</th>
-                  <th className="px-4 py-3">{t.customerName}</th>
-                  <th className="px-4 py-3 text-right">{t.tripCount}</th>
-                  <th className="px-4 py-3 text-right">{t.total}</th>
-                  <th className="px-4 py-3">{t.status}</th>
-                  <th className="px-4 py-3 text-right">{t.actions}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {invoices.map((inv) => {
-                  const st = statusText(inv.payment_status)
-                  return (
-                    <tr key={inv.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100 tabular-nums whitespace-nowrap">
+
+          {/* Desktop roomy table */}
+          <div className="surface-card hidden overflow-hidden rounded-3xl border border-slate-200/80 shadow-sm dark:border-slate-800/80 lg:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-base">
+                <thead className="border-b border-slate-200/80 bg-slate-50/80 text-left text-sm font-bold text-slate-600 dark:border-slate-800/80 dark:bg-slate-950/60 dark:text-slate-300">
+                  <tr>
+                    <th className="px-5 py-4">{t.invoiceNo}</th>
+                    <th className="px-5 py-4">{t.invoiceDate}</th>
+                    <th className="px-5 py-4">{t.customerName}</th>
+                    <th className="px-5 py-4 text-right">{t.tripCount}</th>
+                    <th className="px-5 py-4 text-right">{t.total}</th>
+                    <th className="px-5 py-4">{t.status}</th>
+                    <th className="px-5 py-4 text-right">{t.actions}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+                  {invoices.map((inv) => (
+                    <tr key={inv.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-5 py-4 font-semibold tabular-nums whitespace-nowrap">
                         {inv.invoice_no}
                       </td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      <td className="px-5 py-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {formatDate(inv.invoice_date, lang)}
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-5 py-4 font-bold text-slate-900 dark:text-slate-100">
                         {inv.customer_name}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                      <td className="px-5 py-4 text-right text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
                         {formatNumber(inv.items?.length || 0, lang)}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                      <td className="px-5 py-4 text-right text-lg font-extrabold tabular-nums whitespace-nowrap">
                         {displayInvoiceTotal(inv)}
                       </td>
-                      <td className={`px-4 py-3 font-medium whitespace-nowrap ${st.cls}`}>
-                        {st.label}
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        {renderStatusBadge(inv.payment_status)}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="px-5 py-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setViewing(inv)}
-                            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
                             title={t.view}
                             aria-label={t.view}
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-5 w-5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setSharing(inv)}
-                            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950/50"
+                            className="accent-soft-bg inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl"
                             title={t.shareInvoice}
                             aria-label={t.shareInvoice}
                           >
-                            <Share2 className="h-4 w-4" />
+                            <Share2 className="h-5 w-5" />
                           </button>
                           {isAdmin && (
                             <>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setFormTarget(inv)
-                                  setFormOpen(true)
-                                }}
-                                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                                onClick={() => setEditTarget(inv)}
+                                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
                                 title={t.edit}
                                 aria-label={t.edit}
                               >
-                                <Pencil className="h-4 w-4" />
+                                <Pencil className="h-5 w-5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(inv)}
-                                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
+                                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-400"
                                 title={t.delete}
                                 aria-label={t.delete}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className="h-5 w-5" />
                               </button>
                             </>
                           )}
                         </div>
                       </td>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Pagination */}
-        {meta.last_page > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-800">
-            <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-              {t.pageOf} {formatNumber(meta.current_page, lang)} / {formatNumber(meta.last_page, lang)}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={meta.current_page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                {t.previousPage}
-              </button>
-              <button
-                type="button"
-                disabled={meta.current_page >= meta.last_page}
-                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-                className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                {t.nextPage}
-              </button>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
-        )}
-      </div>
+
+          {/* Pagination */}
+          {meta.last_page > 1 && (
+            <div className="surface-card flex items-center justify-between rounded-3xl border border-slate-200/80 px-5 py-3 shadow-sm dark:border-slate-800/80">
+              <span className="text-base font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                {t.pageOf} {formatNumber(meta.current_page, lang)} /{' '}
+                {formatNumber(meta.last_page, lang)}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={meta.current_page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="min-h-[48px] rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  {t.previousPage}
+                </button>
+                <button
+                  type="button"
+                  disabled={meta.current_page >= meta.last_page}
+                  onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
+                  className="min-h-[48px] rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  {t.nextPage}
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       {/* View Detail Modal */}
       {viewing && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="animate-slide-up flex max-h-[92vh] w-full max-w-3xl flex-col rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  {viewing.invoice_no}
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
+                  {viewing.customer_name}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {formatDate(viewing.invoice_date, lang)} · {viewing.customer_name}
+                <p className="text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+                  {viewing.invoice_no} · {formatDate(viewing.invoice_date, lang)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setViewing(null)}
-                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
                 aria-label={t.close}
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-auto p-5">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-slate-200 text-left text-xs font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-400">
-                    <tr>
-                      <th className="py-2 pr-3">{t.truckPlate}</th>
-                      <th className="py-2 pr-3">{t.origin} → {t.destination}</th>
-                      <th className="py-2 pr-3">{t.goodsType}</th>
-                      <th className="py-2 pr-3 text-right">{t.fee}</th>
-                      <th className="py-2 text-right">{t.status}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {(viewing.items || []).map((item) => (
-                      <tr key={item.id}>
-                        <td className="py-3 pr-3 font-medium tabular-nums whitespace-nowrap">
-                          {item.truck_plate}
-                        </td>
-                        <td className="py-3 pr-3 whitespace-nowrap">
-                          {(lang === 'km'
-                            ? item.origin_province?.name_km
-                            : item.origin_province?.name_en) || '—'}{' '}
-                          →{' '}
-                          {(lang === 'km'
-                            ? item.destination_province?.name_km
-                            : item.destination_province?.name_en) || '—'}
-                        </td>
-                        <td className="py-3 pr-3">{item.goods_type}</td>
-                        <td className="py-3 pr-3 text-right font-medium tabular-nums whitespace-nowrap">
-                          {formatNativeMoney(item.fee, viewing.currency, lang)}
-                        </td>
-                        <td className="py-3 text-right whitespace-nowrap">
-                          {isAdmin ? (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleItemPaid(viewing, item)}
-                              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium ${
-                                item.is_paid
-                                  ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400'
-                                  : 'border-amber-200 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400'
-                              }`}
-                            >
-                              {item.is_paid ? (
-                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              ) : (
-                                <Circle className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                              <span>{item.is_paid ? t.paid : t.unpaid}</span>
-                            </button>
-                          ) : (
-                            <span
-                              className={`font-medium ${
-                                item.is_paid
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-amber-700 dark:text-amber-400'
-                              }`}
-                            >
-                              {item.is_paid ? t.paid : t.unpaid}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="flex-1 space-y-3 overflow-auto p-5">
+              {(viewing.items || []).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/60 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                      {item.truck_plate} · {item.goods_type}
+                    </p>
+                    <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+                      {(lang === 'km'
+                        ? item.origin_province?.name_km
+                        : item.origin_province?.name_en) || '—'}{' '}
+                      →{' '}
+                      {(lang === 'km'
+                        ? item.destination_province?.name_km
+                        : item.destination_province?.name_en) || '—'}
+                    </p>
+                  </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
-                <p className="text-slate-500 dark:text-slate-400 tabular-nums">
+                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <span className="text-lg font-extrabold tabular-nums whitespace-nowrap">
+                      {formatNativeMoney(item.fee, viewing.currency, lang)}
+                    </span>
+
+                    {isAdmin ? (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleItemPaid(viewing, item)}
+                        className={`inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 text-sm font-bold transition-colors whitespace-nowrap ${
+                          item.is_paid
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'bg-orange-500 text-white hover:bg-orange-600'
+                        }`}
+                      >
+                        {item.is_paid ? (
+                          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                        ) : (
+                          <Clock className="h-5 w-5" aria-hidden="true" />
+                        )}
+                        <span>{item.is_paid ? t.paid : t.unpaid}</span>
+                      </button>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold whitespace-nowrap ${
+                          item.is_paid
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300'
+                        }`}
+                      >
+                        {item.is_paid ? (
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Clock className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        <span>{item.is_paid ? t.paid : t.unpaid}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              <div className="accent-soft-bg mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+                <p className="text-sm font-semibold tabular-nums">
                   {t.exchangeRate}: {formatNumber(viewing.exchange_rate, lang)} ៛
                 </p>
                 <div className="text-right tabular-nums">
-                  <p className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <p className="text-xl font-extrabold">
                     {t.total}: {formatNativeMoney(viewing.total_fee, viewing.currency, lang)}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {t.paid}: {formatFromUsd(viewing.paid_total_usd, displayCurrency, viewing.exchange_rate, lang)} ·{' '}
-                    {t.unpaid}: {formatFromUsd(viewing.unpaid_total_usd, displayCurrency, viewing.exchange_rate, lang)}
+                  <p className="text-xs font-semibold opacity-85">
+                    {t.paid}:{' '}
+                    {formatFromUsd(viewing.paid_total_usd, displayCurrency, viewing.exchange_rate, lang)}{' '}
+                    · {t.unpaid}:{' '}
+                    {formatFromUsd(viewing.unpaid_total_usd, displayCurrency, viewing.exchange_rate, lang)}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+            <div className="pb-safe flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setSharing(viewing)}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-medium text-white hover:bg-teal-800"
+                className="btn-accent inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-bold sm:w-auto"
               >
-                <Share2 className="h-4 w-4" aria-hidden="true" />
+                <Share2 className="h-5 w-5" aria-hidden="true" />
                 <span>{t.shareInvoice}</span>
               </button>
             </div>
@@ -525,7 +623,12 @@ export function InvoicesPage() {
           <div className="space-y-5 text-slate-900">
             <div className="flex items-start justify-between border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3">
-                <img src="/icon.svg" alt="" className="h-11 w-11 rounded-lg" referrerPolicy="no-referrer" />
+                <img
+                  src="/icon.svg"
+                  alt=""
+                  className="h-11 w-11 rounded-xl"
+                  referrerPolicy="no-referrer"
+                />
                 <div>
                   <h2 className="text-lg font-bold">{t.appName}</h2>
                   <p className="text-sm text-slate-600">{sharing.customer_name}</p>
@@ -541,7 +644,9 @@ export function InvoicesPage() {
               <thead>
                 <tr className="border-b border-slate-300 bg-slate-50 text-left">
                   <th className="px-3 py-2">{t.truckPlate}</th>
-                  <th className="px-3 py-2">{t.origin} → {t.destination}</th>
+                  <th className="px-3 py-2">
+                    {t.origin} → {t.destination}
+                  </th>
                   <th className="px-3 py-2">{t.goodsType}</th>
                   <th className="px-3 py-2 text-right">{t.fee}</th>
                   <th className="px-3 py-2 text-right">{t.status}</th>
@@ -565,8 +670,8 @@ export function InvoicesPage() {
                       {formatNativeMoney(item.fee, sharing.currency, lang)}
                     </td>
                     <td
-                      className={`px-3 py-2 text-right font-medium whitespace-nowrap ${
-                        item.is_paid ? 'text-emerald-700' : 'text-amber-700'
+                      className={`px-3 py-2 text-right font-bold whitespace-nowrap ${
+                        item.is_paid ? 'text-emerald-700' : 'text-orange-700'
                       }`}
                     >
                       {item.is_paid ? t.paid : t.unpaid}
@@ -593,14 +698,16 @@ export function InvoicesPage() {
         )}
       </ShareExportModal>
 
-      {formOpen && (
+      {editTarget && (
         <InvoiceFormModal
-          invoice={formTarget}
+          invoice={editTarget}
           provinces={provinces}
-          onClose={() => setFormOpen(false)}
+          suggestions={suggestions}
+          onClose={() => setEditTarget(null)}
           onSaved={() => {
-            setFormOpen(false)
+            setEditTarget(null)
             loadInvoices()
+            onSaved?.()
           }}
         />
       )}
@@ -609,6 +716,7 @@ export function InvoicesPage() {
         open={Boolean(deleteTarget)}
         title={t.confirmDeleteTitle}
         message={`${t.deleteInvoiceConfirm} (${deleteTarget?.invoice_no || ''})`}
+        hint={t.confirmDeleteHint}
         confirmLabel={deleting ? t.deleting : t.delete}
         cancelLabel={t.cancel}
         loading={deleting}

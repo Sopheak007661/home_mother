@@ -1,12 +1,26 @@
-import { LogOut, ShieldCheck } from 'lucide-react'
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  ImagePlus,
+  LogOut,
+  Moon,
+  Palette,
+  RotateCcw,
+  ShieldCheck,
+  Sun,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PWAInstallButton } from '../components/PWAInstallButton'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
+import { ACCENT_COLORS, BACKGROUND_PRESETS, getAccent, getPreset } from '../lib/appearance'
 import { formatNumber } from '../lib/format'
 
-export function SettingsPage() {
+export function SettingsPage({ onSaved }) {
   const { user, isAdmin, exchangeRate, setExchangeRate, logout } = useAuth()
   const {
     lang,
@@ -15,60 +29,447 @@ export function SettingsPage() {
     setDisplayCurrency,
     darkMode,
     setDarkMode,
+    appearance,
+    applySharedAppearance,
     t,
   } = usePreferences()
 
   const [rateInput, setRateInput] = useState(exchangeRate)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [savedMsg, setSavedMsg] = useState('')
+  const [savingRate, setSavingRate] = useState(false)
+  const [rateError, setRateError] = useState('')
+  const [rateSavedMsg, setRateSavedMsg] = useState('')
+
+  const [draftPreset, setDraftPreset] = useState(appearance.background_preset)
+  const [draftAccent, setDraftAccent] = useState(appearance.accent_color)
+  const [draftMode, setDraftMode] = useState(appearance.theme_mode)
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState(null)
+  const [savingLook, setSavingLook] = useState(false)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [lookError, setLookError] = useState('')
 
   useEffect(() => {
     setRateInput(exchangeRate)
   }, [exchangeRate])
 
+  useEffect(() => {
+    setDraftPreset(appearance.background_preset)
+    setDraftAccent(appearance.accent_color)
+    setDraftMode(appearance.theme_mode)
+  }, [appearance.background_preset, appearance.accent_color, appearance.theme_mode])
+
+  useEffect(() => {
+    if (!appearance.has_background_image || !appearance.background_image_url) {
+      setPreviewPhotoUrl(null)
+      return undefined
+    }
+
+    const controller = new AbortController()
+    let createdUrl = null
+
+    api
+      .fetchBackgroundImage(appearance.background_image_url, controller.signal)
+      .then((blob) => {
+        createdUrl = URL.createObjectURL(blob)
+        setPreviewPhotoUrl(createdUrl)
+      })
+      .catch(() => {
+        setPreviewPhotoUrl(null)
+      })
+
+    return () => {
+      controller.abort()
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl)
+      }
+    }
+  }, [appearance.has_background_image, appearance.background_image_url])
+
   const handleSaveRate = async (e) => {
     e.preventDefault()
-    setError('')
-    setSavedMsg('')
-    setSaving(true)
+    setRateError('')
+    setRateSavedMsg('')
+    setSavingRate(true)
     try {
       const res = await api.updateExchangeRate(rateInput.trim())
       const nextRate = res?.data?.value || rateInput.trim()
       setExchangeRate(String(nextRate))
-      setSavedMsg(t.exchangeRateSaved)
+      setRateSavedMsg(t.exchangeRateSaved)
     } catch (err) {
-      setError(getErrorMessage(err, t))
+      setRateError(getErrorMessage(err, t))
     } finally {
-      setSaving(false)
+      setSavingRate(false)
     }
   }
 
-  return (
-    <div className="max-w-2xl space-y-6">
-      {/* Exchange Rate */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          {t.exchangeRateLabel}
-        </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.exchangeRateHelp}</p>
+  const handleSaveLook = async () => {
+    setLookError('')
+    setSavingLook(true)
+    try {
+      const res = await api.updateAppearance({
+        background_preset: draftPreset,
+        accent_color: draftAccent,
+        theme_mode: draftMode,
+      })
+      if (res?.data) {
+        applySharedAppearance(res.data, true)
+      }
+      onSaved?.()
+    } catch (err) {
+      setLookError(getErrorMessage(err, t))
+    } finally {
+      setSavingLook(false)
+    }
+  }
 
-        {error && (
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    setLookError('')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setLookError(t.photoInvalidError)
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setLookError(t.photoInvalidError)
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('image', file)
+
+    setUploadingPhoto(true)
+    try {
+      const res = await api.uploadBackground(formData)
+      if (res?.data) {
+        applySharedAppearance(res.data, false)
+      }
+      onSaved?.()
+    } catch (err) {
+      setLookError(getErrorMessage(err, t))
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
+  const handleRemovePhoto = async () => {
+    setLookError('')
+    setUploadingPhoto(true)
+    try {
+      const res = await api.deleteBackground()
+      if (res?.data) {
+        applySharedAppearance(res.data, false)
+      }
+    } catch (err) {
+      setLookError(getErrorMessage(err, t))
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
+  const handleResetLook = async () => {
+    setLookError('')
+    setSavingLook(true)
+    try {
+      const res = await api.resetAppearance()
+      if (res?.data) {
+        applySharedAppearance(res.data, true)
+        setDraftPreset(res.data.background_preset)
+        setDraftAccent(res.data.accent_color)
+        setDraftMode(res.data.theme_mode)
+      }
+      onSaved?.()
+    } catch (err) {
+      setLookError(getErrorMessage(err, t))
+    } finally {
+      setSavingLook(false)
+    }
+  }
+
+  const previewPreset = getPreset(draftPreset)
+  const previewAccent = getAccent(draftAccent)
+  const previewIsDark = draftMode === 'dark'
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      {/* Shared Appearance & Background Studio */}
+      <section className="surface-card space-y-5 rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="accent-soft-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+            <Palette className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              {t.appearanceTitle}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+              {isAdmin ? t.appearanceAdminHint : t.appearanceViewerHint}
+            </p>
+          </div>
+        </div>
+
+        {/* Live Preview Card */}
+        <div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            {t.previewLabel}
+          </p>
+          <div
+            className="relative overflow-hidden rounded-3xl border border-slate-200/90 p-5 shadow-inner dark:border-slate-700"
+            style={{
+              backgroundImage: previewIsDark ? previewPreset.darkBg : previewPreset.lightBg,
+            }}
+          >
+            {previewPhotoUrl && (
+              <>
+                <img
+                  src={previewPhotoUrl}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+                <div
+                  className={`absolute inset-0 ${
+                    previewIsDark ? 'bg-slate-950/68' : 'bg-white/60'
+                  }`}
+                />
+              </>
+            )}
+
+            <div className="relative flex flex-wrap items-center justify-between gap-4">
+              <div
+                className={`rounded-2xl p-4 shadow-sm backdrop-blur-md ${
+                  previewIsDark ? 'bg-slate-900/90 text-slate-100' : 'bg-white/92 text-slate-900'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.paid}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.unpaid}
+                  </span>
+                </div>
+                <p className="mt-2.5 text-sm font-bold">{t.shortAppName}</p>
+              </div>
+
+              <span
+                className="inline-flex min-h-[48px] items-center rounded-2xl px-5 text-sm font-bold text-white shadow-md"
+                style={{ backgroundColor: previewAccent.main }}
+              >
+                + {t.navNewShort}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {lookError && (
           <div
             role="alert"
-            className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
           >
-            {error}
+            {lookError}
           </div>
         )}
-        {savedMsg && (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
-            {savedMsg}
+
+        {isAdmin && (
+          <div className="space-y-5">
+            {/* 8 Ready Backgrounds */}
+            <div>
+              <p className="mb-2.5 text-sm font-bold text-slate-800 dark:text-slate-200">
+                {t.presetsLabel}
+              </p>
+              <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-8">
+                {BACKGROUND_PRESETS.map((preset) => {
+                  const selected = draftPreset === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setDraftPreset(preset.id)}
+                      className={`group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-all ${
+                        selected
+                          ? 'ring-2 ring-slate-900 dark:ring-white'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span
+                        className="relative flex h-12 w-full items-center justify-center rounded-xl border border-slate-300/70 shadow-xs"
+                        style={{ backgroundImage: preset.swatch }}
+                      >
+                        {selected && (
+                          <Check className="h-5 w-5 text-slate-900 stroke-[3]" aria-hidden="true" />
+                        )}
+                      </span>
+                      <span className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                        {lang === 'km' ? preset.labelKm : preset.labelEn}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* 8 Main Accent Colors */}
+            <div>
+              <p className="mb-2.5 text-sm font-bold text-slate-800 dark:text-slate-200">
+                {t.accentColorLabel}
+              </p>
+              <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-8">
+                {ACCENT_COLORS.map((color) => {
+                  const selected = draftAccent === color.id
+                  return (
+                    <button
+                      key={color.id}
+                      type="button"
+                      onClick={() => setDraftAccent(color.id)}
+                      className={`flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-all ${
+                        selected
+                          ? 'ring-2 ring-slate-900 dark:ring-white'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span
+                        className="flex h-12 w-full items-center justify-center rounded-xl shadow-xs"
+                        style={{ backgroundColor: color.main }}
+                      >
+                        {selected && (
+                          <Check className="h-5 w-5 text-white stroke-[3]" aria-hidden="true" />
+                        )}
+                      </span>
+                      <span className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                        {lang === 'km' ? color.labelKm : color.labelEn}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Light / Dark Mode */}
+            <div>
+              <p className="mb-2.5 text-sm font-bold text-slate-800 dark:text-slate-200">
+                {t.modeLabel}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDraftMode('light')}
+                  className={`flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 text-base font-bold transition-all ${
+                    draftMode === 'light'
+                      ? 'btn-accent border-transparent shadow-sm'
+                      : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                  }`}
+                >
+                  <Sun className="h-5 w-5" aria-hidden="true" />
+                  <span>{t.lightMode}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraftMode('dark')}
+                  className={`flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 text-base font-bold transition-all ${
+                    draftMode === 'dark'
+                      ? 'btn-accent border-transparent shadow-sm'
+                      : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                  }`}
+                >
+                  <Moon className="h-5 w-5" aria-hidden="true" />
+                  <span>{t.darkMode}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Uploaded Photo */}
+            <div>
+              <p className="mb-2.5 text-sm font-bold text-slate-800 dark:text-slate-200">
+                {t.photoBackgroundLabel}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex min-h-[52px] cursor-pointer items-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 text-base font-bold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                  <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                  <span>{uploadingPhoto ? t.saving : t.uploadPhoto}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={uploadingPhoto}
+                    onChange={handlePhotoUpload}
+                    className="sr-only"
+                  />
+                </label>
+
+                {appearance.has_background_image && (
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={handleRemovePhoto}
+                    className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-red-50 px-4 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-60 dark:bg-red-950/60 dark:text-red-300"
+                  >
+                    <Trash2 className="h-5 w-5" aria-hidden="true" />
+                    <span>{t.removePhoto}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Save & Reset buttons */}
+            <div className="flex flex-col gap-3 border-t border-slate-200/80 pt-4 dark:border-slate-800 sm:flex-row">
+              <button
+                type="button"
+                disabled={savingLook}
+                onClick={handleSaveLook}
+                className="btn-accent inline-flex min-h-[54px] flex-1 items-center justify-center gap-2 rounded-2xl px-6 text-base font-bold shadow-md disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                <span>{savingLook ? t.saving : t.saveAppearance}</span>
+              </button>
+              <button
+                type="button"
+                disabled={savingLook}
+                onClick={handleResetLook}
+                className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-100 px-5 text-base font-bold text-slate-800 hover:bg-slate-200 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                <span>{t.resetAppearance}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Exchange Rate */}
+      <section className="surface-card rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+            <DollarSign className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              {t.exchangeRateLabel}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+              {t.exchangeRateHelp}
+            </p>
+          </div>
+        </div>
+
+        {rateError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+          >
+            {rateError}
+          </div>
+        )}
+        {rateSavedMsg && (
+          <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+            {rateSavedMsg}
           </div>
         )}
 
         {isAdmin ? (
-          <form onSubmit={handleSaveRate} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <form onSubmit={handleSaveRate} className="mt-4 flex flex-col gap-3 sm:flex-row">
             <input
               type="text"
               inputMode="decimal"
@@ -76,41 +477,41 @@ export function SettingsPage() {
               pattern="^\d{1,8}(\.\d{1,2})?$"
               value={rateInput}
               onChange={(e) => setRateInput(e.target.value)}
-              className="min-h-[44px] flex-1 rounded-lg border border-slate-300 bg-white px-3.5 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-950"
+              className="min-h-[54px] flex-1 rounded-2xl border border-slate-300 bg-white px-4 text-xl font-bold tabular-nums dark:border-slate-700 dark:bg-slate-950"
             />
             <button
               type="submit"
-              disabled={saving}
-              className="min-h-[44px] rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap"
+              disabled={savingRate}
+              className="btn-accent min-h-[54px] rounded-2xl px-6 text-base font-bold shadow-sm disabled:opacity-60 whitespace-nowrap"
             >
-              {saving ? t.saving : t.save}
+              {savingRate ? t.saving : t.save}
             </button>
           </form>
         ) : (
-          <p className="mt-4 text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+          <p className="mt-4 text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
             {formatNumber(exchangeRate, lang)} ៛
           </p>
         )}
       </section>
 
-      {/* Display preferences */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+      {/* Personal Display Preferences */}
+      <section className="surface-card rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80 sm:p-6">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
           {t.displayPreferences}
         </h2>
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <span className="text-base font-semibold text-slate-700 dark:text-slate-300">
               {t.languageLabel}
             </span>
-            <div className="inline-flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setLang('km')}
-                className={`min-h-[36px] rounded-md px-3.5 text-xs font-semibold ${
+                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
                   lang === 'km'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'btn-accent'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
                 ខ្មែរ
@@ -118,10 +519,10 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`min-h-[36px] rounded-md px-3.5 text-xs font-semibold ${
+                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
                   lang === 'en'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'btn-accent'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
                 English
@@ -130,17 +531,17 @@ export function SettingsPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <span className="text-base font-semibold text-slate-700 dark:text-slate-300">
               {t.currencyDisplayLabel}
             </span>
-            <div className="inline-flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setDisplayCurrency('USD')}
-                className={`min-h-[36px] rounded-md px-3.5 text-xs font-semibold ${
+                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
                   displayCurrency === 'USD'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'btn-accent'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
                 USD ($)
@@ -148,10 +549,10 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setDisplayCurrency('KHR')}
-                className={`min-h-[36px] rounded-md px-3.5 text-xs font-semibold ${
+                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
                   displayCurrency === 'KHR'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'btn-accent'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
                 KHR (៛)
@@ -160,17 +561,17 @@ export function SettingsPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <span className="text-base font-semibold text-slate-700 dark:text-slate-300">
               {t.themeLabel}
             </span>
-            <div className="inline-flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setDarkMode(false)}
-                className={`min-h-[36px] rounded-md px-3.5 text-xs font-semibold ${
+                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
                   !darkMode
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'btn-accent'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
                 {t.lightMode}
@@ -178,10 +579,10 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setDarkMode(true)}
-                className={`min-h-[36px] rounded-md px-3.5 text-xs font-semibold ${
+                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
                   darkMode
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'btn-accent'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
                 {t.darkMode}
@@ -196,17 +597,19 @@ export function SettingsPage() {
       </section>
 
       {/* Account & Security */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <section className="surface-card rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80 sm:p-6">
         <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+          <span className="accent-soft-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+          </span>
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               {t.securitySummary}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {t.securityNote}
             </p>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
               {user?.name} · {user?.email} · {isAdmin ? t.adminRole : t.viewerRole}
             </p>
           </div>
@@ -215,9 +618,9 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={logout}
-          className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-red-200 bg-white px-4 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:bg-slate-950 dark:text-red-400 dark:hover:bg-red-950/50"
+          className="mt-5 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-red-600 px-5 text-base font-bold text-white transition-colors hover:bg-red-700 sm:w-auto"
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
+          <LogOut className="h-5 w-5" aria-hidden="true" />
           <span>{t.logout}</span>
         </button>
       </section>

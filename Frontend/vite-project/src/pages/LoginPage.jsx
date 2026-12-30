@@ -1,12 +1,13 @@
-import { Moon, Sun } from 'lucide-react'
+import { Lock, LogIn, Mail, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { getErrorMessage } from '../lib/api'
+import { getPreset } from '../lib/appearance'
 
 export function LoginPage() {
   const { login, sessionExpired, clearSessionExpired } = useAuth()
-  const { lang, toggleLang, darkMode, toggleDarkMode, t } = usePreferences()
+  const { lang, toggleLang, darkMode, toggleDarkMode, appearance, t } = usePreferences()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -32,45 +33,50 @@ export function LoginPage() {
     }
   }
 
+  const preset = getPreset(appearance.background_preset)
+
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div
+      className="flex min-h-screen flex-col px-4 py-6 text-slate-900 dark:text-slate-100"
+      style={{ backgroundImage: darkMode ? preset.darkBg : preset.lightBg }}
+    >
       <div className="mx-auto flex w-full max-w-md items-center justify-end gap-2">
         <button
           type="button"
           onClick={toggleLang}
-          className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="surface-card inline-flex min-h-[48px] items-center rounded-2xl border border-slate-200/90 px-4 text-sm font-bold text-slate-800 shadow-xs hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100"
         >
           {lang === 'km' ? 'ខ្មែរ / EN' : 'EN / ខ្មែរ'}
         </button>
         <button
           type="button"
           onClick={toggleDarkMode}
-          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="surface-card inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl border border-slate-200/90 text-slate-800 shadow-xs hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100"
           aria-label={darkMode ? t.lightMode : t.darkMode}
         >
-          {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {darkMode ? <Sun className="h-5 w-5 text-amber-400" /> : <Moon className="h-5 w-5 text-indigo-600" />}
         </button>
       </div>
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-          <div className="flex items-center gap-3.5">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
+        <div className="surface-card animate-pop-in rounded-3xl border border-slate-200/90 p-6 shadow-xl dark:border-slate-800/90 sm:p-8">
+          <div className="flex flex-col items-center text-center">
             <img
               src="/icon.svg"
               alt={t.appName}
-              className="h-12 w-12 shrink-0 rounded-xl"
+              className="h-20 w-20 rounded-3xl shadow-md"
               referrerPolicy="no-referrer"
             />
-            <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t.appName}</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t.tagline}</p>
-            </div>
+            <h1 className="mt-4 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+              {t.appName}
+            </h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.tagline}</p>
           </div>
 
           {sessionExpired && !error && (
             <div
               role="alert"
-              className="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+              className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
             >
               {t.err401}
             </div>
@@ -79,7 +85,7 @@ export function LoginPage() {
           {error && (
             <div
               role="alert"
-              className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+              className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
             >
               {error}
             </div>
@@ -89,9 +95,10 @@ export function LoginPage() {
             <div>
               <label
                 htmlFor="login-email"
-                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="mb-1.5 flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300"
               >
-                {t.email}
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                <span>{t.email}</span>
               </label>
               <input
                 id="login-email"
@@ -100,7 +107,7 @@ export function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="min-h-[54px] w-full rounded-2xl border border-slate-300 bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 placeholder="name@example.com"
               />
             </div>
@@ -108,9 +115,10 @@ export function LoginPage() {
             <div>
               <label
                 htmlFor="login-password"
-                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="mb-1.5 flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300"
               >
-                {t.password}
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                <span>{t.password}</span>
               </label>
               <input
                 id="login-password"
@@ -119,16 +127,17 @@ export function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="min-h-[54px] w-full rounded-2xl border border-slate-300 bg-white px-4 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 min-h-[46px] w-full rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
+              className="btn-accent mt-2 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-lg font-bold shadow-md transition-transform active:scale-[0.99] disabled:opacity-60"
             >
-              {submitting ? t.signingIn : t.signIn}
+              <LogIn className="h-5 w-5" aria-hidden="true" />
+              <span>{submitting ? t.signingIn : t.signIn}</span>
             </button>
           </form>
 

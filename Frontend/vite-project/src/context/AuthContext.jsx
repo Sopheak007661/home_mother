@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, setUnauthorizedHandler } from '../lib/api'
+import { DEFAULT_APPEARANCE } from '../lib/appearance'
+import { usePreferences } from './PreferencesContext'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
+  const { applySharedAppearance } = usePreferences()
   const [user, setUser] = useState(null)
   const [checking, setChecking] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
@@ -20,6 +23,17 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  const refreshAppearance = useCallback(async () => {
+    try {
+      const res = await api.appearance()
+      if (res?.data) {
+        applySharedAppearance(res.data, true)
+      }
+    } catch {
+      // Keep local appearance fallback if endpoint fails transiently
+    }
+  }, [applySharedAppearance])
+
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setUser((current) => {
@@ -28,9 +42,10 @@ export function AuthProvider({ children }) {
         }
         return null
       })
+      applySharedAppearance(DEFAULT_APPEARANCE, false)
     })
     return () => setUnauthorizedHandler(null)
-  }, [])
+  }, [applySharedAppearance])
 
   useEffect(() => {
     let active = true
@@ -40,7 +55,7 @@ export function AuthProvider({ children }) {
         if (!active) return
         setUser(res?.data ?? null)
         if (res?.data) {
-          await refreshExchangeRate()
+          await Promise.all([refreshExchangeRate(), refreshAppearance()])
         }
       } catch {
         if (active) setUser(null)
@@ -51,7 +66,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false
     }
-  }, [refreshExchangeRate])
+  }, [refreshExchangeRate, refreshAppearance])
 
   const login = useCallback(
     async (email, password) => {
@@ -60,11 +75,11 @@ export function AuthProvider({ children }) {
       setSessionExpired(false)
       setUser(nextUser)
       if (nextUser) {
-        await refreshExchangeRate()
+        await Promise.all([refreshExchangeRate(), refreshAppearance()])
       }
       return nextUser
     },
-    [refreshExchangeRate]
+    [refreshExchangeRate, refreshAppearance]
   )
 
   const logout = useCallback(async () => {
@@ -75,8 +90,9 @@ export function AuthProvider({ children }) {
     } finally {
       setUser(null)
       setSessionExpired(false)
+      applySharedAppearance(DEFAULT_APPEARANCE, false)
     }
-  }, [])
+  }, [applySharedAppearance])
 
   const value = useMemo(
     () => ({
@@ -88,10 +104,20 @@ export function AuthProvider({ children }) {
       exchangeRate,
       setExchangeRate,
       refreshExchangeRate,
+      refreshAppearance,
       login,
       logout,
     }),
-    [user, checking, sessionExpired, exchangeRate, refreshExchangeRate, login, logout]
+    [
+      user,
+      checking,
+      sessionExpired,
+      exchangeRate,
+      refreshExchangeRate,
+      refreshAppearance,
+      login,
+      logout,
+    ]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { DEFAULT_APPEARANCE, applyAccentVariables } from '../lib/appearance'
 import { TRANSLATIONS } from '../lib/i18n'
 
 const PreferencesContext = createContext(null)
@@ -31,6 +32,7 @@ export function PreferencesProvider({ children }) {
     if (stored === 'light') return false
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
   })
+  const [appearance, setAppearanceState] = useState(DEFAULT_APPEARANCE)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -52,6 +54,22 @@ export function PreferencesProvider({ children }) {
     writePref('hm_theme', darkMode ? 'dark' : 'light')
   }, [darkMode])
 
+  useEffect(() => {
+    applyAccentVariables(appearance.accent_color, darkMode)
+  }, [appearance.accent_color, darkMode])
+
+  const applySharedAppearance = useCallback((next, syncTheme = true) => {
+    if (!next) return
+    const merged = {
+      ...DEFAULT_APPEARANCE,
+      ...next,
+    }
+    setAppearanceState(merged)
+    if (syncTheme && (merged.theme_mode === 'dark' || merged.theme_mode === 'light')) {
+      setDarkModeState(merged.theme_mode === 'dark')
+    }
+  }, [])
+
   const value = useMemo(
     () => ({
       lang,
@@ -63,9 +81,12 @@ export function PreferencesProvider({ children }) {
       darkMode,
       setDarkMode: setDarkModeState,
       toggleDarkMode: () => setDarkModeState((prev) => !prev),
+      appearance,
+      setAppearance: setAppearanceState,
+      applySharedAppearance,
       t: TRANSLATIONS[lang],
     }),
-    [lang, displayCurrency, darkMode]
+    [lang, displayCurrency, darkMode, appearance, applySharedAppearance]
   )
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>

@@ -25,6 +25,20 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::put('/settings/exchange-rate', [SettingController::class, 'updateExchangeRate'])
         ->name('api.settings.exchange-rate.update');
 
+    Route::get('/settings/appearance', [SettingController::class, 'showAppearance'])
+        ->name('api.settings.appearance.show');
+    Route::put('/settings/appearance', [SettingController::class, 'updateAppearance'])
+        ->name('api.settings.appearance.update');
+    Route::post('/settings/appearance/background', [SettingController::class, 'uploadBackground'])
+        ->middleware('throttle:uploads')
+        ->name('api.settings.appearance.background.upload');
+    Route::get('/settings/appearance/background', [SettingController::class, 'backgroundImage'])
+        ->name('api.settings.appearance.background.show');
+    Route::delete('/settings/appearance/background', [SettingController::class, 'deleteBackground'])
+        ->name('api.settings.appearance.background.delete');
+    Route::post('/settings/appearance/reset', [SettingController::class, 'resetAppearance'])
+        ->name('api.settings.appearance.reset');
+
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('api.invoices.index');
     Route::post('/invoices', [InvoiceController::class, 'store'])->name('api.invoices.store');
     Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('api.invoices.show');

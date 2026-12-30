@@ -255,4 +255,57 @@ export const api = {
       method: 'PUT',
       body: { exchange_rate: String(rate) },
     }),
+
+  // Shared Appearance Settings
+  appearance: () => apiRequest('/api/settings/appearance'),
+  updateAppearance: (data) =>
+    apiRequest('/api/settings/appearance', {
+      method: 'PUT',
+      body: data,
+    }),
+  uploadBackground: (formData) =>
+    apiRequest('/api/settings/appearance/background', {
+      method: 'POST',
+      body: formData,
+    }),
+  fetchBackgroundImage: async (imageUrl, signal) => {
+    const headers = {
+      Accept: 'image/*',
+    }
+    const xsrf = getCookie(CSRF_COOKIE_NAME)
+    if (xsrf) {
+      headers['X-XSRF-TOKEN'] = xsrf
+    }
+
+    let response
+    try {
+      response = await fetch(resolveApiUrl(imageUrl), {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers,
+        signal,
+      })
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err
+      throw new ApiError(0, 'NETWORK_ERROR')
+    }
+
+    if (!response.ok) {
+      if (response.status === 401 && unauthorizedHandler) {
+        unauthorizedHandler()
+      }
+      throw new ApiError(response.status, defaultMessageForStatus(response.status))
+    }
+
+    return response.blob()
+  },
+  deleteBackground: () =>
+    apiRequest('/api/settings/appearance/background', {
+      method: 'DELETE',
+    }),
+  resetAppearance: () =>
+    apiRequest('/api/settings/appearance/reset', {
+      method: 'POST',
+    }),
 }
