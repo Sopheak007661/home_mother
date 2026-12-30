@@ -46,12 +46,19 @@ export function resolveApiUrl(path) {
 }
 
 export async function ensureCsrfCookie() {
+  const headers = {
+    Accept: 'application/json',
+  }
+  const xsrf = getCookie('XSRF-TOKEN')
+  if (xsrf) {
+    headers['X-XSRF-TOKEN'] = xsrf
+  }
+
   const res = await fetch(resolveApiUrl('/sanctum/csrf-cookie'), {
     method: 'GET',
     credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-    },
+    cache: 'no-store',
+    headers,
   })
   if (!res.ok) {
     throw new ApiError(res.status, 'Could not initialize security cookie.')
@@ -82,7 +89,7 @@ export async function apiRequest(path, options = {}, retriedCsrf = false) {
   }
 
   const xsrf = getCookie('XSRF-TOKEN')
-  if (isMutation && xsrf) {
+  if (xsrf) {
     headers['X-XSRF-TOKEN'] = xsrf
   }
 
@@ -194,6 +201,38 @@ export const api = {
 
   // QR Codes
   qrCodes: () => apiRequest('/api/qr-codes'),
+  fetchQrCodeImage: async (imageUrl, signal) => {
+    const headers = {
+      Accept: 'image/*',
+    }
+    const xsrf = getCookie('XSRF-TOKEN')
+    if (xsrf) {
+      headers['X-XSRF-TOKEN'] = xsrf
+    }
+
+    let response
+    try {
+      response = await fetch(resolveApiUrl(imageUrl), {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers,
+        signal,
+      })
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err
+      throw new ApiError(0, 'NETWORK_ERROR')
+    }
+
+    if (!response.ok) {
+      if (response.status === 401 && unauthorizedHandler) {
+        unauthorizedHandler()
+      }
+      throw new ApiError(response.status, defaultMessageForStatus(response.status))
+    }
+
+    return response.blob()
+  },
   uploadQrCode: (formData) => apiRequest('/api/qr-codes', { method: 'POST', body: formData }),
   deleteQrCode: (id) => apiRequest(`/api/qr-codes/${id}`, { method: 'DELETE' }),
 

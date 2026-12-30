@@ -11,6 +11,7 @@ use App\Policies\QrCodePolicy;
 use App\Policies\SettingPolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,6 +33,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $trustedProxies = config('app.trusted_proxies');
+        if (is_string($trustedProxies)) {
+            $trimmed = trim($trustedProxies);
+            if ($trimmed === '*') {
+                TrustProxies::at('*');
+            } elseif ($trimmed === '') {
+                TrustProxies::at([]);
+            } else {
+                TrustProxies::at(array_values(array_filter(array_map('trim', explode(',', $trimmed)))));
+            }
+        }
+
         Gate::policy(Invoice::class, InvoicePolicy::class);
         Gate::policy(QrCode::class, QrCodePolicy::class);
         Gate::policy(User::class, UserPolicy::class);

@@ -1,13 +1,19 @@
 <?php
 
-$frontendUrl = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/');
+$allowedOrigins = array_values(array_unique(array_filter(
+    array_map(
+        fn (string $origin): string => rtrim(trim($origin), '/'),
+        explode(',', (string) env('FRONTEND_URL', 'http://localhost:5173')),
+    ),
+    fn (string $origin): bool => $origin !== '' && $origin !== '*',
+)));
 
 return [
     'paths' => ['api/*', 'sanctum/csrf-cookie'],
 
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
-    'allowed_origins' => $frontendUrl !== '' ? [$frontendUrl] : [],
+    'allowed_origins' => $allowedOrigins,
 
     'allowed_origins_patterns' => [],
 

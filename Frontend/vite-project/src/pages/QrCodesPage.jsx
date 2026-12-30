@@ -3,10 +3,37 @@ import { useCallback, useEffect, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
-import { api, getErrorMessage, resolveApiUrl } from '../lib/api'
+import { api, getErrorMessage } from '../lib/api'
 
 function QrImageCard({ qr, isAdmin, onDelete, t }) {
+  const [objectUrl, setObjectUrl] = useState(null)
   const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let createdUrl = null
+    setFailed(false)
+    setObjectUrl(null)
+
+    api
+      .fetchQrCodeImage(qr.image_url, controller.signal)
+      .then((blob) => {
+        createdUrl = URL.createObjectURL(blob)
+        setObjectUrl(createdUrl)
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          setFailed(true)
+        }
+      })
+
+    return () => {
+      controller.abort()
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl)
+      }
+    }
+  }, [qr.image_url])
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -16,14 +43,16 @@ function QrImageCard({ qr, isAdmin, onDelete, t }) {
             <ImageOff className="h-10 w-10" aria-hidden="true" />
             <span className="text-xs">{t.qrNotAvailable}</span>
           </div>
-        ) : (
+        ) : objectUrl ? (
           <img
-            src={resolveApiUrl(qr.image_url)}
+            src={objectUrl}
             alt={`${qr.name} ${qr.truck_plate}`}
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
             className="h-full w-full rounded-lg object-contain"
           />
+        ) : (
+          <div className="h-full w-full animate-pulse rounded-lg bg-slate-200/70 dark:bg-slate-800/70" />
         )}
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 p-4 dark:border-slate-800">
