@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class AppearanceSetting extends Model
+{
+    public const DEFAULT_PRESET = 'clean';
+
+    public const DEFAULT_ACCENT = 'teal';
+
+    public const DEFAULT_THEME_MODE = 'light';
+
+    /**
+     * @var list<string>
+     */
+    public const PRESETS = [
+        'clean',
+        'ocean',
+        'sky',
+        'meadow',
+        'sunset',
+        'lavender',
+        'sand',
+        'slate',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const ACCENTS = [
+        'teal',
+        'blue',
+        'emerald',
+        'indigo',
+        'amber',
+        'rose',
+        'violet',
+        'slate',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const THEME_MODES = [
+        'light',
+        'dark',
+    ];
+
+    protected $fillable = [
+        'background_preset',
+        'accent_color',
+        'theme_mode',
+        'background_image_path',
+        'updated_by',
+    ];
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Return the shared singleton appearance setting record, creating defaults if missing.
+     */
+    public static function current(): self
+    {
+        return static::query()->firstOrCreate(
+            ['id' => 1],
+            [
+                'background_preset' => self::DEFAULT_PRESET,
+                'accent_color' => self::DEFAULT_ACCENT,
+                'theme_mode' => self::DEFAULT_THEME_MODE,
+            ]
+        );
+    }
+}

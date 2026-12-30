@@ -98,6 +98,7 @@ All routes below require `auth:sanctum`, `active`, and `throttle:api` (60 reques
   }
   ```
 
+- **`GET /api/invoices/suggestions`** *(admin only)* — Lightweight autocomplete lists (`customers`, `plates`, `goods`, up to 15 distinct recent values each) so the invoice form never needs to load full invoice pages.
 - **`GET /api/invoices/{invoice}`** *(admin, viewer)* — Returns invoice, creator, items, provinces, and exact totals.
 - **`PUT /api/invoices/{invoice}`** *(admin only)* — Updates header + replaces items in one transaction. Keeps original `invoice_no`, locked `exchange_rate`, and `created_by`.
 - **`DELETE /api/invoices/{invoice}`** *(admin only)* — Soft-deletes invoice.
@@ -125,6 +126,15 @@ All routes below require `auth:sanctum`, `active`, and `throttle:api` (60 reques
 
 - **`GET /api/settings/exchange-rate`** *(admin, viewer)* — Returns current `exchange_rate`.
 - **`PUT /api/settings/exchange-rate`** *(admin only)* — Updates `exchange_rate` (`> 0`, decimal with up to 2 places).
+
+### Settings (Shared Appearance & Background)
+
+- **`GET /api/settings/appearance`** *(admin, viewer)* — Returns shared `background_preset`, `accent_color`, `theme_mode`, `has_background_image`, and `background_image_url`. Private disk paths are never exposed.
+- **`PUT /api/settings/appearance`** *(admin only)* — Updates `background_preset` (`clean`, `ocean`, `sky`, `meadow`, `sunset`, `lavender`, `sand`, `slate`), `accent_color` (`teal`, `blue`, `emerald`, `indigo`, `amber`, `rose`, `violet`, `slate`), and `theme_mode` (`light`, `dark`).
+- **`POST /api/settings/appearance/background`** *(admin only, `throttle:uploads`)* — `multipart/form-data` with `image` (JPG, PNG, or WEBP; max 2 MB). Re-encoded via GD to PNG (capped to 1920px), stored with a random UUID filename on private `local` disk (`storage/app/private/backgrounds`).
+- **`GET /api/settings/appearance/background`** *(admin, viewer)* — Streams the private background PNG with `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`.
+- **`DELETE /api/settings/appearance/background`** *(admin only)* — Removes the uploaded background photo.
+- **`POST /api/settings/appearance/reset`** *(admin only)* — Resets preset, accent color, and theme mode to defaults and removes any uploaded photo.
 
 ---
 

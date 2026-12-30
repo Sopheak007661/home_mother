@@ -1,7 +1,5 @@
-import { toPng } from 'html-to-image'
-import { jsPDF } from 'jspdf'
-
 async function renderToPngDataUrl(element) {
+  const { toPng } = await import('html-to-image')
   return toPng(element, {
     cacheBust: true,
     pixelRatio: 2,
@@ -44,7 +42,10 @@ export async function shareElementAsPng(element, filename, title) {
 }
 
 export async function downloadElementAsPdf(element, filename) {
-  const dataUrl = await renderToPngDataUrl(element)
+  const [dataUrl, { jsPDF }] = await Promise.all([
+    renderToPngDataUrl(element),
+    import('jspdf'),
+  ])
   const img = new Image()
   await new Promise((resolve, reject) => {
     img.onload = resolve
