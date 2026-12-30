@@ -1,13 +1,45 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { DEFAULT_APPEARANCE, applyAccentVariables } from '../lib/appearance'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { ambientAudio } from '../lib/ambientAudio'
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_MUSIC_PREFS,
+  DEFAULT_PERSONAL_BG,
+  applyAccentVariables,
+} from '../lib/appearance'
 import { TRANSLATIONS } from '../lib/i18n'
+import { loadLocalMedia, removeLocalMedia, saveLocalMedia } from '../lib/localMediaStore'
 
 const PreferencesContext = createContext(null)
+
+const LOCAL_PHOTO_KEY = 'personal_bg_photo'
+const LOCAL_AUDIO_KEY = 'personal_bg_audio'
 
 function readPref(key, fallback) {
   try {
     const value = window.localStorage.getItem(key)
     return value ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+function readJsonPref(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object') {
+      return { ...fallback, ...parsed }
+    }
+    return fallback
   } catch {
     return fallback
   }
@@ -35,6 +67,25 @@ export function PreferencesProvider({ children }) {
   const [appearance, setAppearanceState] = useState(DEFAULT_APPEARANCE)
   const [backgroundPhotoUrl, setBackgroundPhotoUrl] = useState(null)
 
+  // Personal UI-only Background Studio preferences (stored locally per browser)
+  const [personalBg, setPersonalBgState] = useState(() =>
+    readJsonPref('hm_personal_bg', DEFAULT_PERSONAL_BG)
+  )
+  const [localPhotoUrl, setLocalPhotoUrl] = useState(null)
+  const localPhotoUrlRef = useRef(null)
+
+  // Personal UI-only Background Music state (Web Audio synth + local audio file)
+  const [musicPrefs, setMusicPrefsState] = useState(() =>
+    readJsonPref('hm_music_prefs', DEFAULT_MUSIC_PREFS)
+  )
+  const [musicPlaying, setMusicPlaying] = useState(false)
+  const [hasCustomAudio, setHasCustomAudio] = useState(false)
+  const localAudioUrlRef = useRef(null)
+
+  // Studio quick drawer modal state
+  const [studioOpen, setStudioOpen] = useState(false)
+  const [studioTab, setStudioTab] = useState('backgrounds')
+
   useEffect(() => {
     document.documentElement.lang = lang
     document.title = TRANSLATIONS[lang].appName
@@ -59,6 +110,57 @@ export function PreferencesProvider({ children }) {
     applyAccentVariables(appearance.accent_color, darkMode)
   }, [appearance.accent_color, darkMode])
 
+  useEffect(() => {
+    writePref('hm_personal_bg', JSON.stringify(personalBg))
+  }, [personalBg])
+
+  useEffect(() => {
+    writePref('hm_music_prefs', JSON.stringify(musicPrefs))
+  }, [musicPrefs])
+
+  useEffect(() => {
+    ambientAudio.setVolume(musicPrefs.volume, musicPrefs.muted)
+  }, [musicPrefs.volume, musicPrefs.muted])
+
+  useEffect(() => {
+    ambientAudio.setLoop(musicPrefs.loop)
+  }, [musicPrefs.loop])
+
+  // Restore locally saved photo & custom audio from IndexedDB (client-only)
+  useEffect(() => {
+    let active = true
+    loadLocalMedia(LOCAL_PHOTO_KEY).then((entry) => {
+      if (!active || !entry?.blob) return
+      const url = URL.createObjectURL(entry.blob)
+      localPhotoUrlRef.current = url
+      setLocalPhotoUrl(url)
+    })
+    loadLocalMedia(LOCAL_AUDIO_KEY).then((entry) => {
+      if (!active || !entry?.blob) return
+      const url = URL.createObjectURL(entry.blob)
+      localAudioUrlRef.current = url
+      ambientAudio.setCustomAudioUrl(url)
+      setHasCustomAudio(true)
+      if (entry.meta?.name) {
+        setMusicPrefsState((prev) =>
+          prev.customTrackName ? prev : { ...prev, customTrackName: entry.meta.name }
+        )
+      }
+    })
+    return () => {
+      active = false
+      if (localPhotoUrlRef.current) {
+        URL.revokeObjectURL(localPhotoUrlRef.current)
+        localPhotoUrlRef.current = null
+      }
+      if (localAudioUrlRef.current) {
+        URL.revokeObjectURL(localAudioUrlRef.current)
+        localAudioUrlRef.current = null
+      }
+      ambientAudio.stop()
+    }
+  }, [])
+
   const applySharedAppearance = useCallback((next, syncTheme = true) => {
     if (!next) return
     const merged = {
@@ -69,6 +171,138 @@ export function PreferencesProvider({ children }) {
     if (syncTheme && (merged.theme_mode === 'dark' || merged.theme_mode === 'light')) {
       setDarkModeState(merged.theme_mode === 'dark')
     }
+  }, [])
+
+  const updatePersonalBg = useCallback((patch) => {
+    setPersonalBgState((prev) => ({ ...prev, ...patch }))
+  }, [])
+
+  const resetPersonalBg = useCallback(() => {
+    setPersonalBgState(DEFAULT_PERSONAL_BG)
+  }, [])
+
+  const saveLocalPhoto = useCallback(async (file) => {
+    if (localPhotoUrlRef.current) {
+      URL.revokeObjectURL(localPhotoUrlRef.current)
+    }
+    const url = URL.createObjectURL(file)
+    localPhotoUrlRef.current = url
+    setLocalPhotoUrl(url)
+    setPersonalBgState((prev) => ({ ...prev, enabled: true, useLocalPhoto: true }))
+    await saveLocalMedia(LOCAL_PHOTO_KEY, file, { name: file.name, type: file.type })
+  }, [])
+
+  const removeLocalPhoto = useCallback(async () => {
+    if (localPhotoUrlRef.current) {
+      URL.revokeObjectURL(localPhotoUrlRef.current)
+      localPhotoUrlRef.current = null
+    }
+    setLocalPhotoUrl(null)
+    setPersonalBgState((prev) => ({ ...prev, useLocalPhoto: false }))
+    await removeLocalMedia(LOCAL_PHOTO_KEY)
+  }, [])
+
+  const selectMusicTrack = useCallback(
+    async (trackId) => {
+      if (trackId === 'off') {
+        ambientAudio.stop()
+        setMusicPlaying(false)
+        setMusicPrefsState((prev) => ({ ...prev, trackId: 'off' }))
+        return
+      }
+      if (musicPrefs.trackId === trackId && musicPlaying) {
+        ambientAudio.pause()
+        setMusicPlaying(false)
+        return
+      }
+      setMusicPrefsState((prev) => ({ ...prev, trackId }))
+      ambientAudio.setVolume(musicPrefs.volume, musicPrefs.muted)
+      ambientAudio.setLoop(musicPrefs.loop)
+      const started = await ambientAudio.play(trackId)
+      setMusicPlaying(started)
+    },
+    [musicPrefs.trackId, musicPrefs.volume, musicPrefs.muted, musicPrefs.loop, musicPlaying]
+  )
+
+  const toggleMusicPlayback = useCallback(async () => {
+    if (musicPrefs.trackId === 'off') return
+    if (musicPlaying) {
+      ambientAudio.pause()
+      setMusicPlaying(false)
+    } else {
+      ambientAudio.setVolume(musicPrefs.volume, musicPrefs.muted)
+      ambientAudio.setLoop(musicPrefs.loop)
+      const started = await ambientAudio.play(musicPrefs.trackId)
+      setMusicPlaying(started)
+    }
+  }, [musicPrefs.trackId, musicPrefs.volume, musicPrefs.muted, musicPrefs.loop, musicPlaying])
+
+  const setMusicVolume = useCallback((vol) => {
+    const clamped = Math.max(0, Math.min(1, Number(vol) || 0))
+    setMusicPrefsState((prev) => ({
+      ...prev,
+      volume: clamped,
+      muted: clamped === 0 ? true : false,
+    }))
+  }, [])
+
+  const toggleMusicMute = useCallback(() => {
+    setMusicPrefsState((prev) => ({ ...prev, muted: !prev.muted }))
+  }, [])
+
+  const toggleMusicLoop = useCallback(() => {
+    setMusicPrefsState((prev) => ({ ...prev, loop: !prev.loop }))
+  }, [])
+
+  const saveCustomAudio = useCallback(
+    async (file) => {
+      if (localAudioUrlRef.current) {
+        URL.revokeObjectURL(localAudioUrlRef.current)
+      }
+      const url = URL.createObjectURL(file)
+      localAudioUrlRef.current = url
+      ambientAudio.setCustomAudioUrl(url)
+      setHasCustomAudio(true)
+      const displayName = file.name.replace(/\.[^/.]+$/, '')
+      setMusicPrefsState((prev) => ({
+        ...prev,
+        trackId: 'custom',
+        customTrackName: displayName,
+        muted: false,
+      }))
+      await saveLocalMedia(LOCAL_AUDIO_KEY, file, { name: displayName, type: file.type })
+      ambientAudio.setVolume(musicPrefs.volume, false)
+      ambientAudio.setLoop(musicPrefs.loop)
+      const started = await ambientAudio.play('custom')
+      setMusicPlaying(started)
+    },
+    [musicPrefs.volume, musicPrefs.loop]
+  )
+
+  const removeCustomAudio = useCallback(async () => {
+    if (musicPrefs.trackId === 'custom') {
+      ambientAudio.stop()
+      setMusicPlaying(false)
+      setMusicPrefsState((prev) => ({ ...prev, trackId: 'off', customTrackName: '' }))
+    } else {
+      setMusicPrefsState((prev) => ({ ...prev, customTrackName: '' }))
+    }
+    ambientAudio.setCustomAudioUrl(null)
+    if (localAudioUrlRef.current) {
+      URL.revokeObjectURL(localAudioUrlRef.current)
+      localAudioUrlRef.current = null
+    }
+    setHasCustomAudio(false)
+    await removeLocalMedia(LOCAL_AUDIO_KEY)
+  }, [musicPrefs.trackId])
+
+  const openStudio = useCallback((initialTab = 'backgrounds') => {
+    setStudioTab(initialTab)
+    setStudioOpen(true)
+  }, [])
+
+  const closeStudio = useCallback(() => {
+    setStudioOpen(false)
   }, [])
 
   const value = useMemo(
@@ -87,9 +321,56 @@ export function PreferencesProvider({ children }) {
       backgroundPhotoUrl,
       setBackgroundPhotoUrl,
       applySharedAppearance,
+      personalBg,
+      updatePersonalBg,
+      resetPersonalBg,
+      localPhotoUrl,
+      saveLocalPhoto,
+      removeLocalPhoto,
+      musicPrefs,
+      musicPlaying,
+      selectMusicTrack,
+      toggleMusicPlayback,
+      setMusicVolume,
+      toggleMusicMute,
+      toggleMusicLoop,
+      saveCustomAudio,
+      removeCustomAudio,
+      hasCustomAudio,
+      studioOpen,
+      studioTab,
+      openStudio,
+      closeStudio,
       t: TRANSLATIONS[lang],
     }),
-    [lang, displayCurrency, darkMode, appearance, backgroundPhotoUrl, applySharedAppearance]
+    [
+      lang,
+      displayCurrency,
+      darkMode,
+      appearance,
+      backgroundPhotoUrl,
+      applySharedAppearance,
+      personalBg,
+      updatePersonalBg,
+      resetPersonalBg,
+      localPhotoUrl,
+      saveLocalPhoto,
+      removeLocalPhoto,
+      musicPrefs,
+      musicPlaying,
+      selectMusicTrack,
+      toggleMusicPlayback,
+      setMusicVolume,
+      toggleMusicMute,
+      toggleMusicLoop,
+      saveCustomAudio,
+      removeCustomAudio,
+      hasCustomAudio,
+      studioOpen,
+      studioTab,
+      openStudio,
+      closeStudio,
+    ]
   )
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>

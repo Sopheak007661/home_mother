@@ -5,6 +5,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Music2,
   Palette,
   Plus,
   QrCode,
@@ -18,12 +19,22 @@ import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { useOnlineStatus } from '../hooks/usePWAInstall'
 import { AppearanceBackground } from './AppearanceBackground'
+import { BackgroundMusicBar } from './BackgroundMusicBar'
 import { PWAInstallButton } from './PWAInstallButton'
 
 export function AppShell({ currentPage, onNavigate, onNewInvoice, title, children }) {
   const { user, isAdmin, logout } = useAuth()
-  const { lang, toggleLang, displayCurrency, toggleCurrency, darkMode, toggleDarkMode, t } =
-    usePreferences()
+  const {
+    lang,
+    toggleLang,
+    displayCurrency,
+    toggleCurrency,
+    darkMode,
+    toggleDarkMode,
+    openStudio,
+    musicPlaying,
+    t,
+  } = usePreferences()
   const isOnline = useOnlineStatus()
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -133,7 +144,20 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
           })}
         </nav>
 
-        <div className="border-t border-slate-200/70 p-2.5 dark:border-slate-800/70">
+        <div className="space-y-2 border-t border-slate-200/70 p-2.5 dark:border-slate-800/70">
+          <button
+            type="button"
+            onClick={() => openStudio('music')}
+            className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+              musicPlaying
+                ? 'accent-soft-bg'
+                : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
+            }`}
+            title={t.openStudio}
+          >
+            <Music2 className="h-5 w-5" aria-hidden="true" />
+            <span className="max-w-full truncate text-[11px] font-bold">{t.studioNavShort}</span>
+          </button>
           <button
             type="button"
             onClick={logout}
@@ -179,6 +203,19 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
               title={t.languageLabel}
             >
               {lang === 'km' ? 'ខ្មែរ' : 'EN'}
+            </button>
+            <button
+              type="button"
+              onClick={() => openStudio('music')}
+              className={`hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border transition-colors sm:inline-flex sm:min-h-[48px] sm:min-w-[48px] shrink-0 ${
+                musicPlaying
+                  ? 'btn-accent border-transparent shadow-xs'
+                  : 'border-slate-200/90 bg-white/80 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700'
+              }`}
+              aria-label={t.openStudio}
+              title={t.openStudio}
+            >
+              <Music2 className="h-5 w-5" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -397,6 +434,21 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
                 {darkMode ? <Sun className="h-7 w-7" /> : <Moon className="h-7 w-7" />}
                 <span className="text-sm font-bold">{darkMode ? t.lightMode : t.darkMode}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false)
+                  openStudio('music')
+                }}
+                className={`col-span-2 flex min-h-[60px] items-center justify-center gap-2.5 rounded-2xl px-4 text-sm font-bold transition-transform active:scale-95 ${
+                  musicPlaying
+                    ? 'btn-accent shadow-sm'
+                    : 'bg-teal-50 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300'
+                }`}
+              >
+                <Music2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.studioTitle}</span>
+              </button>
             </div>
 
             <div className="mt-4 space-y-2.5">
@@ -416,6 +468,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
           </div>
         </div>
       )}
+      <BackgroundMusicBar />
     </div>
   )
 }

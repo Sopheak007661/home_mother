@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { AppShell } from './components/AppShell'
+import { BackgroundStudioModal } from './components/BackgroundStudio'
 import { SuccessCheckOverlay } from './components/SuccessCheckOverlay'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext'
@@ -182,6 +183,8 @@ function AppContent() {
         doneLabel={t.done}
         onClose={() => setSuccessInfo(null)}
       />
+
+      <BackgroundStudioModal />
     </>
   )
 }

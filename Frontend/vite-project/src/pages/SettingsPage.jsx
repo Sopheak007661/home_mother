@@ -9,10 +9,12 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { BackgroundStudioPanel } from '../components/BackgroundStudio'
 import { PWAInstallButton } from '../components/PWAInstallButton'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
@@ -166,15 +168,34 @@ export function SettingsPage({ onSaved }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Shared Appearance & Background Studio */}
+      {/* Personal Background, Animation & Music Studio (UI-only, available to every user) */}
+      <section className="surface-card space-y-5 rounded-3xl border border-slate-200/80 p-4 shadow-sm dark:border-slate-800/80 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="accent-soft-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+            <Sparkles className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              {t.studioTitle}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+              {t.studioSubtitle}
+            </p>
+          </div>
+        </div>
+
+        <BackgroundStudioPanel />
+      </section>
+
+      {/* Shared Appearance & Background (synced for all users by Admin) */}
       <section className="surface-card space-y-5 rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80 sm:p-6">
         <div className="flex items-start gap-3">
           <span className="accent-soft-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
             <Palette className="h-6 w-6" aria-hidden="true" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              {t.appearanceTitle}
+              {isAdmin ? t.sharedLookAdminTitle : t.appearanceTitle}
             </h2>
             <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
               {isAdmin ? t.appearanceAdminHint : t.appearanceViewerHint}
@@ -255,7 +276,7 @@ export function SettingsPage({ onSaved }) {
                 {t.presetsLabel}
               </p>
               <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-8">
-                {BACKGROUND_PRESETS.map((preset) => {
+                {BACKGROUND_PRESETS.slice(0, 8).map((preset) => {
                   const selected = draftPreset === preset.id
                   return (
                     <button
