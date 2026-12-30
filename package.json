@@ -1,9 +1,6 @@
 {
   "name": "home-mother",
   "private": true,
-  "workspaces": [
-    "Frontend/vite-project"
-  ],
   "scripts": {
     "dev": "npm --prefix Frontend/vite-project run dev",
     "build": "npm --prefix Frontend/vite-project run build",

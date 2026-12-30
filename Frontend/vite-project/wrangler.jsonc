@@ -1,6 +1,6 @@
 {
   // Cloudflare Workers static assets configuration for the React SPA
-  "name": "home-mother-frontend",
+  "name": "home-mother",
   "compatibility_date": "2025-12-01",
   "assets": {
     "directory": "./dist",
