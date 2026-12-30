@@ -10,6 +10,7 @@ export function UsersPage() {
 
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -17,6 +18,7 @@ export function UsersPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [creating, setCreating] = useState(false)
+  const [togglingUserId, setTogglingUserId] = useState(null)
 
   const [resetTarget, setResetTarget] = useState(null)
   const [newPassword, setNewPassword] = useState('')
@@ -26,12 +28,12 @@ export function UsersPage() {
   const load = useCallback(async () => {
     if (!isAdmin) return
     setLoading(true)
-    setError('')
+    setLoadError('')
     try {
       const res = await api.users()
       setUsers(res?.data || [])
     } catch (err) {
-      setError(getErrorMessage(err, t))
+      setLoadError(getErrorMessage(err, t))
     } finally {
       setLoading(false)
     }
@@ -75,11 +77,14 @@ export function UsersPage() {
   const handleToggleStatus = async (target) => {
     setError('')
     setNotice('')
+    setTogglingUserId(target.id)
     try {
       await api.updateUserStatus(target.id, !target.is_active)
       load()
     } catch (err) {
       setError(getErrorMessage(err, t))
+    } finally {
+      setTogglingUserId(null)
     }
   }
 
@@ -193,6 +198,17 @@ export function UsersPage() {
               className="surface-card h-24 animate-pulse rounded-3xl border border-slate-200/80 dark:border-slate-800/80"
             />
           ))
+        ) : loadError ? (
+          <div className="surface-card rounded-3xl border border-red-200 p-8 text-center dark:border-red-900">
+            <p className="text-base font-medium text-red-700 dark:text-red-300">{loadError}</p>
+            <button
+              type="button"
+              onClick={load}
+              className="btn-accent mt-4 min-h-[50px] rounded-2xl px-6 text-base font-bold"
+            >
+              {t.retry}
+            </button>
+          </div>
         ) : (
           users.map((u) => {
             const canManage = u.role !== 'admin' && u.id !== currentUser?.id
@@ -235,10 +251,15 @@ export function UsersPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      disabled={togglingUserId === u.id}
                       onClick={() => handleToggleStatus(u)}
-                      className="min-h-[48px] flex-1 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:flex-none"
+                      className="min-h-[48px] flex-1 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:flex-none"
                     >
-                      {u.is_active ? t.disableUser : t.enableUser}
+                      {togglingUserId === u.id
+                        ? t.saving
+                        : u.is_active
+                          ? t.disableUser
+                          : t.enableUser}
                     </button>
                     <button
                       type="button"

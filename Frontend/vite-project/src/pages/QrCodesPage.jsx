@@ -8,6 +8,7 @@ import { api, getErrorMessage } from '../lib/api'
 function QrImageCard({ qr, isAdmin, onDelete, t }) {
   const [objectUrl, setObjectUrl] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -33,15 +34,22 @@ function QrImageCard({ qr, isAdmin, onDelete, t }) {
         URL.revokeObjectURL(createdUrl)
       }
     }
-  }, [qr.image_url])
+  }, [qr.image_url, reloadKey])
 
   return (
     <div className="surface-card animate-slide-up flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 shadow-sm dark:border-slate-800/80">
       <div className="flex aspect-square items-center justify-center bg-white/95 p-5 dark:bg-slate-950/90">
         {failed ? (
-          <div className="flex flex-col items-center gap-2 text-slate-400">
+          <div className="flex flex-col items-center gap-3 text-slate-500">
             <ImageOff className="h-12 w-12" aria-hidden="true" />
             <span className="text-sm font-medium">{t.qrNotAvailable}</span>
+            <button
+              type="button"
+              onClick={() => setReloadKey((k) => k + 1)}
+              className="min-h-[44px] rounded-2xl border border-slate-300 bg-slate-100 px-4 text-sm font-bold text-slate-800 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              {t.retry}
+            </button>
           </div>
         ) : objectUrl ? (
           <img

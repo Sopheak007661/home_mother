@@ -62,6 +62,7 @@ export const TRANSLATIONS = {
     err422: 'សូមពិនិត្យព័ត៌មានដែលបានបញ្ចូលឡើងវិញ។',
     err429: 'អ្នកបានព្យាយាមច្រើនដងពេក។ សូមរង់ចាំ ១ នាទី។',
     errNetwork: 'មិនអាចភ្ជាប់ទៅម៉ាស៊ីនបម្រើបានទេ។ សូមពិនិត្យការតភ្ជាប់។',
+    errTimeout: 'ការភ្ជាប់យឺតពេក។ សូមព្យាយាមម្តងទៀត។',
     errServer: 'មានបញ្ហានៅម៉ាស៊ីនបម្រើ។ សូមព្យាយាមម្តងទៀត។',
     // Dashboard
     totalAmount: 'សរុប',
@@ -229,6 +230,7 @@ export const TRANSLATIONS = {
     err422: 'Please check the information you entered.',
     err429: 'Too many attempts. Please wait one minute.',
     errNetwork: 'Cannot reach the server. Check your connection.',
+    errTimeout: 'The connection took too long. Please try again.',
     errServer: 'Something went wrong on the server. Please try again.',
     totalAmount: 'Total',
     paidAmount: 'Paid',

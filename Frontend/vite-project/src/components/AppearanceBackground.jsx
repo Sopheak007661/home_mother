@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api } from '../lib/api'
@@ -11,14 +11,13 @@ import { getPreset } from '../lib/appearance'
  */
 export function AppearanceBackground() {
   const { user } = useAuth()
-  const { appearance, darkMode } = usePreferences()
-  const [photoUrl, setPhotoUrl] = useState(null)
+  const { appearance, darkMode, backgroundPhotoUrl, setBackgroundPhotoUrl } = usePreferences()
 
   const remoteUrl = user && appearance.has_background_image ? appearance.background_image_url : null
 
   useEffect(() => {
     if (!remoteUrl) {
-      setPhotoUrl(null)
+      setBackgroundPhotoUrl(null)
       return undefined
     }
 
@@ -29,19 +28,22 @@ export function AppearanceBackground() {
       .fetchBackgroundImage(remoteUrl, controller.signal)
       .then((blob) => {
         createdUrl = URL.createObjectURL(blob)
-        setPhotoUrl(createdUrl)
+        setBackgroundPhotoUrl(createdUrl)
       })
-      .catch(() => {
-        setPhotoUrl(null)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          setBackgroundPhotoUrl(null)
+        }
       })
 
     return () => {
       controller.abort()
+      setBackgroundPhotoUrl(null)
       if (createdUrl) {
         URL.revokeObjectURL(createdUrl)
       }
     }
-  }, [remoteUrl])
+  }, [remoteUrl, setBackgroundPhotoUrl])
 
   const preset = getPreset(appearance.background_preset)
   const gradientBg = darkMode ? preset.darkBg : preset.lightBg
@@ -52,10 +54,10 @@ export function AppearanceBackground() {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden transition-colors duration-300"
       style={{ backgroundImage: gradientBg }}
     >
-      {photoUrl && (
+      {backgroundPhotoUrl && (
         <>
           <img
-            src={photoUrl}
+            src={backgroundPhotoUrl}
             alt=""
             className="h-full w-full object-cover"
             referrerPolicy="no-referrer"

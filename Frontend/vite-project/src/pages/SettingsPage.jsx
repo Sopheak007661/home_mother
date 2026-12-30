@@ -30,6 +30,7 @@ export function SettingsPage({ onSaved }) {
     darkMode,
     setDarkMode,
     appearance,
+    backgroundPhotoUrl,
     applySharedAppearance,
     t,
   } = usePreferences()
@@ -42,7 +43,6 @@ export function SettingsPage({ onSaved }) {
   const [draftPreset, setDraftPreset] = useState(appearance.background_preset)
   const [draftAccent, setDraftAccent] = useState(appearance.accent_color)
   const [draftMode, setDraftMode] = useState(appearance.theme_mode)
-  const [previewPhotoUrl, setPreviewPhotoUrl] = useState(null)
   const [savingLook, setSavingLook] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [lookError, setLookError] = useState('')
@@ -56,33 +56,6 @@ export function SettingsPage({ onSaved }) {
     setDraftAccent(appearance.accent_color)
     setDraftMode(appearance.theme_mode)
   }, [appearance.background_preset, appearance.accent_color, appearance.theme_mode])
-
-  useEffect(() => {
-    if (!appearance.has_background_image || !appearance.background_image_url) {
-      setPreviewPhotoUrl(null)
-      return undefined
-    }
-
-    const controller = new AbortController()
-    let createdUrl = null
-
-    api
-      .fetchBackgroundImage(appearance.background_image_url, controller.signal)
-      .then((blob) => {
-        createdUrl = URL.createObjectURL(blob)
-        setPreviewPhotoUrl(createdUrl)
-      })
-      .catch(() => {
-        setPreviewPhotoUrl(null)
-      })
-
-    return () => {
-      controller.abort()
-      if (createdUrl) {
-        URL.revokeObjectURL(createdUrl)
-      }
-    }
-  }, [appearance.has_background_image, appearance.background_image_url])
 
   const handleSaveRate = async (e) => {
     e.preventDefault()
@@ -220,10 +193,10 @@ export function SettingsPage({ onSaved }) {
               backgroundImage: previewIsDark ? previewPreset.darkBg : previewPreset.lightBg,
             }}
           >
-            {previewPhotoUrl && (
+            {backgroundPhotoUrl && (
               <>
                 <img
-                  src={previewPhotoUrl}
+                  src={backgroundPhotoUrl}
                   alt=""
                   className="absolute inset-0 h-full w-full object-cover"
                   referrerPolicy="no-referrer"

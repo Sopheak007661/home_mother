@@ -40,6 +40,7 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
         ->name('api.settings.appearance.reset');
 
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('api.invoices.index');
+    Route::get('/invoices/suggestions', [InvoiceController::class, 'suggestions'])->name('api.invoices.suggestions');
     Route::post('/invoices', [InvoiceController::class, 'store'])->name('api.invoices.store');
     Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('api.invoices.show');
     Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->name('api.invoices.update');

@@ -10,14 +10,19 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { InvoiceFormModal } from '../components/InvoiceFormModal'
-import { ShareExportModal } from '../components/ShareExportModal'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
 import { formatDate, formatFromUsd, formatNativeMoney, formatNumber } from '../lib/format'
+
+const InvoiceFormModal = lazy(() =>
+  import('../components/InvoiceFormModal').then((m) => ({ default: m.InvoiceFormModal }))
+)
+const ShareExportModal = lazy(() =>
+  import('../components/ShareExportModal').then((m) => ({ default: m.ShareExportModal }))
+)
 
 export function InvoicesPage({
   refreshKey = 0,
@@ -46,6 +51,7 @@ export function InvoicesPage({
   const [sharing, setSharing] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [togglingItemId, setTogglingItemId] = useState(null)
   const [actionError, setActionError] = useState('')
 
   const loadInvoices = useCallback(async () => {
@@ -84,7 +90,9 @@ export function InvoicesPage({
   const hasFilters = Boolean(search || fromDate || toDate || currencyFilter)
 
   const handleToggleItemPaid = async (invoice, item) => {
+    if (togglingItemId === item.id) return
     setActionError('')
+    setTogglingItemId(item.id)
     try {
       await api.updateItemPayment(invoice.id, item.id, !item.is_paid)
       const fresh = await api.invoice(invoice.id)
@@ -95,6 +103,8 @@ export function InvoicesPage({
       }
     } catch (err) {
       setActionError(getErrorMessage(err, t))
+    } finally {
+      setTogglingItemId(null)
     }
   }
 
@@ -546,8 +556,9 @@ export function InvoicesPage({
                     {isAdmin ? (
                       <button
                         type="button"
+                        disabled={togglingItemId === item.id}
                         onClick={() => handleToggleItemPaid(viewing, item)}
-                        className={`inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 text-sm font-bold transition-colors whitespace-nowrap ${
+                        className={`inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 text-sm font-bold transition-colors disabled:opacity-60 whitespace-nowrap ${
                           item.is_paid
                             ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                             : 'bg-orange-500 text-white hover:bg-orange-600'
@@ -612,104 +623,108 @@ export function InvoicesPage({
         </div>
       )}
 
-      {/* Share Invoice Image / PDF Modal */}
-      <ShareExportModal
-        open={Boolean(sharing)}
-        title={sharing ? `${t.shareInvoice} · ${sharing.invoice_no}` : t.shareInvoice}
-        filename={sharing ? sharing.invoice_no : 'invoice'}
-        onClose={() => setSharing(null)}
-      >
-        {sharing && (
-          <div className="space-y-5 text-slate-900">
-            <div className="flex items-start justify-between border-b border-slate-200 pb-4">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/icon.svg"
-                  alt=""
-                  className="h-11 w-11 rounded-xl"
-                  referrerPolicy="no-referrer"
-                />
-                <div>
-                  <h2 className="text-lg font-bold">{t.appName}</h2>
-                  <p className="text-sm text-slate-600">{sharing.customer_name}</p>
+      {/* Share Invoice Image / PDF Modal (lazy loaded) */}
+      {sharing && (
+        <Suspense fallback={null}>
+          <ShareExportModal
+            open={Boolean(sharing)}
+            title={`${t.shareInvoice} · ${sharing.invoice_no}`}
+            filename={sharing.invoice_no}
+            onClose={() => setSharing(null)}
+          >
+            <div className="space-y-5 text-slate-900">
+              <div className="flex items-start justify-between border-b border-slate-200 pb-4">
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/icon.svg"
+                    alt=""
+                    className="h-11 w-11 rounded-xl"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div>
+                    <h2 className="text-lg font-bold">{t.appName}</h2>
+                    <p className="text-sm text-slate-600">{sharing.customer_name}</p>
+                  </div>
+                </div>
+                <div className="text-right text-sm tabular-nums">
+                  <p className="font-bold">{sharing.invoice_no}</p>
+                  <p className="text-slate-600">{formatDate(sharing.invoice_date, lang)}</p>
                 </div>
               </div>
-              <div className="text-right text-sm tabular-nums">
-                <p className="font-bold">{sharing.invoice_no}</p>
-                <p className="text-slate-600">{formatDate(sharing.invoice_date, lang)}</p>
-              </div>
-            </div>
 
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-slate-300 bg-slate-50 text-left">
-                  <th className="px-3 py-2">{t.truckPlate}</th>
-                  <th className="px-3 py-2">
-                    {t.origin} → {t.destination}
-                  </th>
-                  <th className="px-3 py-2">{t.goodsType}</th>
-                  <th className="px-3 py-2 text-right">{t.fee}</th>
-                  <th className="px-3 py-2 text-right">{t.status}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sharing.items || []).map((item) => (
-                  <tr key={item.id} className="border-b border-slate-200">
-                    <td className="px-3 py-2 tabular-nums whitespace-nowrap">{item.truck_plate}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {(lang === 'km'
-                        ? item.origin_province?.name_km
-                        : item.origin_province?.name_en) || '—'}{' '}
-                      →{' '}
-                      {(lang === 'km'
-                        ? item.destination_province?.name_km
-                        : item.destination_province?.name_en) || '—'}
-                    </td>
-                    <td className="px-3 py-2">{item.goods_type}</td>
-                    <td className="px-3 py-2 text-right font-medium tabular-nums whitespace-nowrap">
-                      {formatNativeMoney(item.fee, sharing.currency, lang)}
-                    </td>
-                    <td
-                      className={`px-3 py-2 text-right font-bold whitespace-nowrap ${
-                        item.is_paid ? 'text-emerald-700' : 'text-orange-700'
-                      }`}
-                    >
-                      {item.is_paid ? t.paid : t.unpaid}
-                    </td>
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-300 bg-slate-50 text-left">
+                    <th className="px-3 py-2">{t.truckPlate}</th>
+                    <th className="px-3 py-2">
+                      {t.origin} → {t.destination}
+                    </th>
+                    <th className="px-3 py-2">{t.goodsType}</th>
+                    <th className="px-3 py-2 text-right">{t.fee}</th>
+                    <th className="px-3 py-2 text-right">{t.status}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(sharing.items || []).map((item) => (
+                    <tr key={item.id} className="border-b border-slate-200">
+                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">{item.truck_plate}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {(lang === 'km'
+                          ? item.origin_province?.name_km
+                          : item.origin_province?.name_en) || '—'}{' '}
+                        →{' '}
+                        {(lang === 'km'
+                          ? item.destination_province?.name_km
+                          : item.destination_province?.name_en) || '—'}
+                      </td>
+                      <td className="px-3 py-2">{item.goods_type}</td>
+                      <td className="px-3 py-2 text-right font-medium tabular-nums whitespace-nowrap">
+                        {formatNativeMoney(item.fee, sharing.currency, lang)}
+                      </td>
+                      <td
+                        className={`px-3 py-2 text-right font-bold whitespace-nowrap ${
+                          item.is_paid ? 'text-emerald-700' : 'text-orange-700'
+                        }`}
+                      >
+                        {item.is_paid ? t.paid : t.unpaid}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-            <div className="flex items-center justify-between pt-2 text-sm tabular-nums">
-              <span className="text-slate-500">
-                {t.exchangeRate}: {formatNumber(sharing.exchange_rate, lang)} ៛ / $1
-              </span>
-              <div className="text-right">
-                <p className="text-lg font-bold">
-                  {t.total}: {formatNativeMoney(sharing.total_fee, sharing.currency, lang)}
-                </p>
-                <p className="text-xs text-slate-600">
-                  USD: {formatFromUsd(sharing.total_fee_usd, 'USD', sharing.exchange_rate, lang)}
-                </p>
+              <div className="flex items-center justify-between pt-2 text-sm tabular-nums">
+                <span className="text-slate-500">
+                  {t.exchangeRate}: {formatNumber(sharing.exchange_rate, lang)} ៛ / $1
+                </span>
+                <div className="text-right">
+                  <p className="text-lg font-bold">
+                    {t.total}: {formatNativeMoney(sharing.total_fee, sharing.currency, lang)}
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    USD: {formatFromUsd(sharing.total_fee_usd, 'USD', sharing.exchange_rate, lang)}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-      </ShareExportModal>
+          </ShareExportModal>
+        </Suspense>
+      )}
 
       {editTarget && (
-        <InvoiceFormModal
-          invoice={editTarget}
-          provinces={provinces}
-          suggestions={suggestions}
-          onClose={() => setEditTarget(null)}
-          onSaved={() => {
-            setEditTarget(null)
-            loadInvoices()
-            onSaved?.()
-          }}
-        />
+        <Suspense fallback={null}>
+          <InvoiceFormModal
+            invoice={editTarget}
+            provinces={provinces}
+            suggestions={suggestions}
+            onClose={() => setEditTarget(null)}
+            onSaved={() => {
+              setEditTarget(null)
+              loadInvoices()
+              onSaved?.()
+            }}
+          />
+        </Suspense>
       )}
 
       <ConfirmDialog

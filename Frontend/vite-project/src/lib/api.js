@@ -55,12 +55,16 @@ export async function ensureCsrfCookie() {
     headers['X-XSRF-TOKEN'] = xsrf
   }
 
-  const res = await fetch(resolveApiUrl('/sanctum/csrf-cookie'), {
-    method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
-    headers,
-  })
+  const res = await fetchWithTimeout(
+    resolveApiUrl('/sanctum/csrf-cookie'),
+    {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers,
+    },
+    DEFAULT_TIMEOUT_MS
+  )
   if (!res.ok) {
     throw new ApiError(res.status, 'Could not initialize security cookie.')
   }
@@ -72,7 +76,50 @@ export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn
 }
 
-export async function apiRequest(path, options = {}, retriedCsrf = false) {
+const DEFAULT_TIMEOUT_MS = 15000
+const UPLOAD_TIMEOUT_MS = 30000
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  const controller = new AbortController()
+  const externalSignal = options.signal
+  const onExternalAbort = () => controller.abort()
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort()
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+  }
+
+  let timedOut = false
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    })
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(0, 'TIMEOUT_ERROR')
+    }
+    if (err?.name === 'AbortError' && externalSignal?.aborted) {
+      throw err
+    }
+    throw new ApiError(0, 'NETWORK_ERROR')
+  } finally {
+    window.clearTimeout(timer)
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort)
+    }
+  }
+}
+
+export async function apiRequest(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase()
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method)
 
@@ -95,32 +142,30 @@ export async function apiRequest(path, options = {}, retriedCsrf = false) {
   }
 
   let body = options.body
-  if (body && !(body instanceof FormData) && typeof body === 'object') {
+  const isFormData = body instanceof FormData
+  if (body && !isFormData && typeof body === 'object') {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(body)
   }
 
-  let response
-  try {
-    response = await fetch(resolveApiUrl(path), {
+  const timeoutMs = isFormData ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
+  const response = await fetchWithTimeout(
+    resolveApiUrl(path),
+    {
       method,
       credentials: 'include',
       cache: 'no-store',
       headers,
       body,
-    })
-  } catch {
-    throw new ApiError(0, 'NETWORK_ERROR')
-  }
+      signal: options.signal,
+    },
+    timeoutMs
+  )
 
-  // Retry once on 419 CSRF token mismatch after refreshing the CSRF cookie.
-  if (response.status === 419 && !retriedCsrf && isMutation) {
-    try {
-      await ensureCsrfCookie()
-      return apiRequest(path, options, true)
-    } catch {
-      // Fall through to normal error handling
-    }
+  // Never retry save mutations automatically (prevents duplicate invoices/records).
+  // Refresh the CSRF cookie silently on 419 so the user's manual retry succeeds cleanly.
+  if (response.status === 419 && isMutation) {
+    ensureCsrfCookie().catch(() => {})
   }
 
   const contentType = response.headers.get('content-type') || ''
@@ -144,6 +189,7 @@ export async function apiRequest(path, options = {}, retriedCsrf = false) {
 
 export function getErrorMessage(error, t) {
   if (!error) return t.errServer
+  if (error.message === 'TIMEOUT_ERROR') return t.errTimeout || t.errNetwork
   if (error.status === 0 || error.message === 'NETWORK_ERROR') return t.errNetwork
   if (error.status === 401) return t.err401
   if (error.status === 403) return error.message || t.err403
@@ -190,6 +236,7 @@ export const api = {
     const query = qs.toString()
     return apiRequest(`/api/invoices${query ? `?${query}` : ''}`)
   },
+  invoiceSuggestions: () => apiRequest('/api/invoices/suggestions'),
   invoice: (id) => apiRequest(`/api/invoices/${id}`),
   createInvoice: (data) => apiRequest('/api/invoices', { method: 'POST', body: data }),
   updateInvoice: (id, data) => apiRequest(`/api/invoices/${id}`, { method: 'PUT', body: data }),
@@ -211,19 +258,17 @@ export const api = {
       headers['X-XSRF-TOKEN'] = xsrf
     }
 
-    let response
-    try {
-      response = await fetch(resolveApiUrl(imageUrl), {
+    const response = await fetchWithTimeout(
+      resolveApiUrl(imageUrl),
+      {
         method: 'GET',
         credentials: 'include',
         cache: 'no-store',
         headers,
         signal,
-      })
-    } catch (err) {
-      if (err?.name === 'AbortError') throw err
-      throw new ApiError(0, 'NETWORK_ERROR')
-    }
+      },
+      DEFAULT_TIMEOUT_MS
+    )
 
     if (!response.ok) {
       if (response.status === 401 && unauthorizedHandler) {
@@ -277,19 +322,17 @@ export const api = {
       headers['X-XSRF-TOKEN'] = xsrf
     }
 
-    let response
-    try {
-      response = await fetch(resolveApiUrl(imageUrl), {
+    const response = await fetchWithTimeout(
+      resolveApiUrl(imageUrl),
+      {
         method: 'GET',
         credentials: 'include',
         cache: 'no-store',
         headers,
         signal,
-      })
-    } catch (err) {
-      if (err?.name === 'AbortError') throw err
-      throw new ApiError(0, 'NETWORK_ERROR')
-    }
+      },
+      DEFAULT_TIMEOUT_MS
+    )
 
     if (!response.ok) {
       if (response.status === 401 && unauthorizedHandler) {

@@ -33,6 +33,7 @@ export function PreferencesProvider({ children }) {
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
   })
   const [appearance, setAppearanceState] = useState(DEFAULT_APPEARANCE)
+  const [backgroundPhotoUrl, setBackgroundPhotoUrl] = useState(null)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -83,10 +84,12 @@ export function PreferencesProvider({ children }) {
       toggleDarkMode: () => setDarkModeState((prev) => !prev),
       appearance,
       setAppearance: setAppearanceState,
+      backgroundPhotoUrl,
+      setBackgroundPhotoUrl,
       applySharedAppearance,
       t: TRANSLATIONS[lang],
     }),
-    [lang, displayCurrency, darkMode, appearance, applySharedAppearance]
+    [lang, displayCurrency, darkMode, appearance, backgroundPhotoUrl, applySharedAppearance]
   )
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>

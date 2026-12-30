@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
-use App\Models\InvoiceItem;
 use App\Services\MoneyCalculator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -15,100 +15,84 @@ class DashboardController extends Controller
     {
         $this->authorize('viewAny', Invoice::class);
 
-        $items = InvoiceItem::query()
-            ->with(['invoice:id,invoice_date', 'destinationProvince:id,name_km,name_en'])
-            ->whereHas('invoice')
+        $totals = DB::table('invoice_items')
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->whereNull('invoices.deleted_at')
+            ->selectRaw('
+                COUNT(invoice_items.id) AS item_count,
+                COALESCE(SUM(invoice_items.fee_usd), 0) AS total_usd,
+                COALESCE(SUM(CASE WHEN invoice_items.is_paid = 1 THEN invoice_items.fee_usd ELSE 0 END), 0) AS paid_usd,
+                COALESCE(SUM(CASE WHEN invoice_items.is_paid = 0 THEN invoice_items.fee_usd ELSE 0 END), 0) AS unpaid_usd
+            ')
+            ->first();
+
+        $invoiceCount = (int) DB::table('invoices')
+            ->whereNull('deleted_at')
+            ->count();
+
+        $driver = DB::connection()->getDriverName();
+        $monthExpr = $driver === 'sqlite'
+            ? "strftime('%Y-%m', invoices.invoice_date)"
+            : "DATE_FORMAT(invoices.invoice_date, '%Y-%m')";
+
+        $byMonthRows = DB::table('invoice_items')
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->whereNull('invoices.deleted_at')
+            ->selectRaw("
+                {$monthExpr} AS month,
+                COUNT(invoice_items.id) AS item_count,
+                COALESCE(SUM(invoice_items.fee_usd), 0) AS total_usd,
+                COALESCE(SUM(CASE WHEN invoice_items.is_paid = 1 THEN invoice_items.fee_usd ELSE 0 END), 0) AS paid_usd,
+                COALESCE(SUM(CASE WHEN invoice_items.is_paid = 0 THEN invoice_items.fee_usd ELSE 0 END), 0) AS unpaid_usd
+            ")
+            ->groupByRaw($monthExpr)
+            ->orderBy('month')
             ->get();
 
-        $totalUsd = '0.0000';
-        $paidUsd = '0.0000';
-        $unpaidUsd = '0.0000';
+        $byDestinationRows = DB::table('invoice_items')
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->join('provinces', 'provinces.id', '=', 'invoice_items.destination_province_id')
+            ->whereNull('invoices.deleted_at')
+            ->selectRaw('
+                provinces.id AS province_id,
+                provinces.name_km,
+                provinces.name_en,
+                COUNT(invoice_items.id) AS item_count,
+                COALESCE(SUM(invoice_items.fee_usd), 0) AS total_usd,
+                COALESCE(SUM(CASE WHEN invoice_items.is_paid = 1 THEN invoice_items.fee_usd ELSE 0 END), 0) AS paid_usd,
+                COALESCE(SUM(CASE WHEN invoice_items.is_paid = 0 THEN invoice_items.fee_usd ELSE 0 END), 0) AS unpaid_usd
+            ')
+            ->groupBy('provinces.id', 'provinces.name_km', 'provinces.name_en')
+            ->orderByDesc('total_usd')
+            ->get();
 
-        /** @var array<string, array{month: string, total_usd: string, paid_usd: string, unpaid_usd: string, item_count: int}> $byMonth */
-        $byMonth = [];
+        $byMonth = $byMonthRows->map(fn (object $row): array => [
+            'month' => (string) $row->month,
+            'total_usd' => MoneyCalculator::format((string) $row->total_usd, 4),
+            'paid_usd' => MoneyCalculator::format((string) $row->paid_usd, 4),
+            'unpaid_usd' => MoneyCalculator::format((string) $row->unpaid_usd, 4),
+            'item_count' => (int) $row->item_count,
+        ])->values()->all();
 
-        /** @var array<int, array{province_id: int, name_km: string, name_en: string, total_usd: string, paid_usd: string, unpaid_usd: string, item_count: int}> $byDestination */
-        $byDestination = [];
-
-        foreach ($items as $item) {
-            $feeUsd = (string) $item->fee_usd;
-            $totalUsd = MoneyCalculator::add($totalUsd, $feeUsd, 4);
-
-            if ($item->is_paid) {
-                $paidUsd = MoneyCalculator::add($paidUsd, $feeUsd, 4);
-            } else {
-                $unpaidUsd = MoneyCalculator::add($unpaidUsd, $feeUsd, 4);
-            }
-
-            $monthKey = $item->invoice?->invoice_date?->format('Y-m') ?? 'unknown';
-            if (! isset($byMonth[$monthKey])) {
-                $byMonth[$monthKey] = [
-                    'month' => $monthKey,
-                    'total_usd' => '0.0000',
-                    'paid_usd' => '0.0000',
-                    'unpaid_usd' => '0.0000',
-                    'item_count' => 0,
-                ];
-            }
-
-            $byMonth[$monthKey]['total_usd'] = MoneyCalculator::add($byMonth[$monthKey]['total_usd'], $feeUsd, 4);
-            $byMonth[$monthKey]['item_count']++;
-
-            if ($item->is_paid) {
-                $byMonth[$monthKey]['paid_usd'] = MoneyCalculator::add($byMonth[$monthKey]['paid_usd'], $feeUsd, 4);
-            } else {
-                $byMonth[$monthKey]['unpaid_usd'] = MoneyCalculator::add($byMonth[$monthKey]['unpaid_usd'], $feeUsd, 4);
-            }
-
-            $province = $item->destinationProvince;
-            if ($province) {
-                $pid = (int) $province->id;
-                if (! isset($byDestination[$pid])) {
-                    $byDestination[$pid] = [
-                        'province_id' => $pid,
-                        'name_km' => $province->name_km,
-                        'name_en' => $province->name_en,
-                        'total_usd' => '0.0000',
-                        'paid_usd' => '0.0000',
-                        'unpaid_usd' => '0.0000',
-                        'item_count' => 0,
-                    ];
-                }
-
-                $byDestination[$pid]['total_usd'] = MoneyCalculator::add($byDestination[$pid]['total_usd'], $feeUsd, 4);
-                $byDestination[$pid]['item_count']++;
-
-                if ($item->is_paid) {
-                    $byDestination[$pid]['paid_usd'] = MoneyCalculator::add($byDestination[$pid]['paid_usd'], $feeUsd, 4);
-                } else {
-                    $byDestination[$pid]['unpaid_usd'] = MoneyCalculator::add($byDestination[$pid]['unpaid_usd'], $feeUsd, 4);
-                }
-            }
-        }
-
-        ksort($byMonth);
-
-        $destinations = array_values($byDestination);
-        usort($destinations, function (array $a, array $b): int {
-            if (function_exists('bccomp')) {
-                return bccomp($b['total_usd'], $a['total_usd'], 4);
-            }
-
-            return strcmp(
-                str_pad($b['total_usd'], 24, '0', STR_PAD_LEFT),
-                str_pad($a['total_usd'], 24, '0', STR_PAD_LEFT)
-            );
-        });
+        $byDestination = $byDestinationRows->map(fn (object $row): array => [
+            'province_id' => (int) $row->province_id,
+            'name_km' => (string) $row->name_km,
+            'name_en' => (string) $row->name_en,
+            'total_usd' => MoneyCalculator::format((string) $row->total_usd, 4),
+            'paid_usd' => MoneyCalculator::format((string) $row->paid_usd, 4),
+            'unpaid_usd' => MoneyCalculator::format((string) $row->unpaid_usd, 4),
+            'item_count' => (int) $row->item_count,
+        ])->values()->all();
 
         return response()->json([
             'data' => [
-                'total_usd' => $totalUsd,
-                'paid_usd' => $paidUsd,
-                'unpaid_usd' => $unpaidUsd,
-                'invoice_count' => Invoice::query()->count(),
-                'item_count' => $items->count(),
-                'by_month' => array_values($byMonth),
-                'by_destination' => $destinations,
+                'total_usd' => MoneyCalculator::format((string) ($totals->total_usd ?? '0'), 4),
+                'paid_usd' => MoneyCalculator::format((string) ($totals->paid_usd ?? '0'), 4),
+                'unpaid_usd' => MoneyCalculator::format((string) ($totals->unpaid_usd ?? '0'), 4),
+                'invoice_count' => $invoiceCount,
+                'item_count' => (int) ($totals->item_count ?? 0),
+                'by_month' => $byMonth,
+                'by_destination' => $byDestination,
             ],
         ]);
     }

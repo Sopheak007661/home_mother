@@ -1,35 +1,42 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { AppShell } from './components/AppShell'
-import { InvoiceFormModal } from './components/InvoiceFormModal'
 import { SuccessCheckOverlay } from './components/SuccessCheckOverlay'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext'
 import { api } from './lib/api'
-import { DashboardPage } from './pages/DashboardPage'
-import { InvoicesPage } from './pages/InvoicesPage'
-import { LoginPage } from './pages/LoginPage'
-import { QrCodesPage } from './pages/QrCodesPage'
-import { SettingsPage } from './pages/SettingsPage'
-import { UsersPage } from './pages/UsersPage'
 
-function extractSuggestions(invoices) {
-  const customers = new Set()
-  const plates = new Set()
-  const goods = new Set()
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+)
+const InvoicesPage = lazy(() =>
+  import('./pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
+)
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })))
+const QrCodesPage = lazy(() =>
+  import('./pages/QrCodesPage').then((m) => ({ default: m.QrCodesPage }))
+)
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+)
+const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })))
+const InvoiceFormModal = lazy(() =>
+  import('./components/InvoiceFormModal').then((m) => ({ default: m.InvoiceFormModal }))
+)
 
-  for (const inv of invoices || []) {
-    if (inv.customer_name) customers.add(inv.customer_name.trim())
-    for (const item of inv.items || []) {
-      if (item.truck_plate) plates.add(item.truck_plate.trim())
-      if (item.goods_type) goods.add(item.goods_type.trim())
-    }
-  }
-
-  return {
-    customers: Array.from(customers),
-    plates: Array.from(plates),
-    goods: Array.from(goods),
-  }
+function PageSkeleton() {
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className="surface-card h-28 animate-pulse rounded-3xl border border-slate-200/80 dark:border-slate-800/80"
+          />
+        ))}
+      </div>
+      <div className="surface-card h-64 animate-pulse rounded-3xl border border-slate-200/80 dark:border-slate-800/80" />
+    </div>
+  )
 }
 
 function AppContent() {
@@ -42,23 +49,37 @@ function AppContent() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [successInfo, setSuccessInfo] = useState(null)
 
-  const loadMeta = useCallback(async () => {
-    if (!user) return
-    try {
-      const [provRes, invRes] = await Promise.all([
-        api.provinces(),
-        api.invoices({ per_page: 100 }),
-      ])
-      setProvinces(provRes?.data || [])
-      setSuggestions(extractSuggestions(invRes?.data || []))
-    } catch {
-      // Keep existing cached metadata if request fails transiently
+  // Fetch provinces & lightweight suggestions once per session (not on every page refresh).
+  // Refresh suggestions only after an invoice is created or updated.
+  useEffect(() => {
+    if (!user || !isAdmin) return undefined
+    let active = true
+    api
+      .provinces()
+      .then((res) => {
+        if (active) setProvinces(res?.data || [])
+      })
+      .catch(() => {})
+    return () => {
+      active = false
     }
-  }, [user])
+  }, [user, isAdmin])
+
+  const loadSuggestions = useCallback(async () => {
+    if (!user || !isAdmin) return
+    try {
+      const res = await api.invoiceSuggestions()
+      if (res?.data) {
+        setSuggestions(res.data)
+      }
+    } catch {
+      // Keep existing suggestions if request fails transiently
+    }
+  }, [user, isAdmin])
 
   useEffect(() => {
-    loadMeta()
-  }, [loadMeta, refreshKey])
+    loadSuggestions()
+  }, [loadSuggestions, refreshKey])
 
   const notifySuccess = useCallback(
     (subtitle) => {
@@ -85,7 +106,11 @@ function AppContent() {
   }
 
   if (!user) {
-    return <LoginPage />
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-slate-50 dark:bg-slate-950" />}>
+        <LoginPage />
+      </Suspense>
+    )
   }
 
   const effectivePage = page === 'users' && !isAdmin ? 'dashboard' : page
@@ -112,33 +137,37 @@ function AppContent() {
         onNewInvoice={() => setNewInvoiceOpen(true)}
         title={titles[effectivePage]}
       >
-        {effectivePage === 'dashboard' && <DashboardPage refreshKey={refreshKey} />}
-        {effectivePage === 'invoices' && (
-          <InvoicesPage
-            refreshKey={refreshKey}
-            provinces={provinces}
-            suggestions={suggestions}
-            onSaved={() => {
-              setRefreshKey((k) => k + 1)
-              notifySuccess(t.invoiceSavedSubtitle)
-            }}
-            onOpenNew={() => setNewInvoiceOpen(true)}
-          />
-        )}
-        {effectivePage === 'qr-codes' && <QrCodesPage />}
-        {effectivePage === 'users' && <UsersPage />}
-        {effectivePage === 'settings' && (
-          <SettingsPage onSaved={() => notifySuccess(t.settingsSavedSubtitle)} />
-        )}
+        <Suspense fallback={<PageSkeleton />}>
+          {effectivePage === 'dashboard' && <DashboardPage refreshKey={refreshKey} />}
+          {effectivePage === 'invoices' && (
+            <InvoicesPage
+              refreshKey={refreshKey}
+              provinces={provinces}
+              suggestions={suggestions}
+              onSaved={() => {
+                setRefreshKey((k) => k + 1)
+                notifySuccess(t.invoiceSavedSubtitle)
+              }}
+              onOpenNew={() => setNewInvoiceOpen(true)}
+            />
+          )}
+          {effectivePage === 'qr-codes' && <QrCodesPage />}
+          {effectivePage === 'users' && <UsersPage />}
+          {effectivePage === 'settings' && (
+            <SettingsPage onSaved={() => notifySuccess(t.settingsSavedSubtitle)} />
+          )}
+        </Suspense>
       </AppShell>
 
       {isAdmin && newInvoiceOpen && (
-        <InvoiceFormModal
-          provinces={provinces}
-          suggestions={suggestions}
-          onSaved={handleGlobalSaved}
-          onClose={() => setNewInvoiceOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <InvoiceFormModal
+            provinces={provinces}
+            suggestions={suggestions}
+            onSaved={handleGlobalSaved}
+            onClose={() => setNewInvoiceOpen(false)}
+          />
+        </Suspense>
       )}
 
       <SuccessCheckOverlay

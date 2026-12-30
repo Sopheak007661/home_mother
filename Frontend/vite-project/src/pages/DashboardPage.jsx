@@ -1,28 +1,16 @@
-import {
-  CheckCircle2,
-  Clock,
-  MapPin,
-  Share2,
-  TrendingUp,
-  Truck,
-  Wallet,
-} from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import { ShareExportModal } from '../components/ShareExportModal'
+import { CheckCircle2, Clock, Share2, Truck, Wallet } from 'lucide-react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
 import { formatFromUsd, formatMonth, formatNumber, toChartNumber } from '../lib/format'
+
+const DashboardCharts = lazy(() =>
+  import('../components/DashboardCharts').then((m) => ({ default: m.DashboardCharts }))
+)
+const ShareExportModal = lazy(() =>
+  import('../components/ShareExportModal').then((m) => ({ default: m.ShareExportModal }))
+)
 
 export function DashboardPage({ refreshKey = 0 }) {
   const { exchangeRate } = useAuth()
@@ -108,19 +96,6 @@ export function DashboardPage({ refreshKey = 0 }) {
     unpaid: toChartNumber(row.unpaid_usd, displayCurrency, exchangeRate),
   }))
 
-  const axisColor = darkMode ? '#cbd5e1' : '#334155'
-  const gridColor = darkMode ? '#334155' : '#e2e8f0'
-  const tooltipStyle = {
-    backgroundColor: darkMode ? '#0f172a' : '#ffffff',
-    borderColor: darkMode ? '#475569' : '#cbd5e1',
-    color: darkMode ? '#f1f5f9' : '#0f172a',
-    borderRadius: '16px',
-    fontSize: '14px',
-  }
-
-  const paidColor = '#16a34a'
-  const unpaidColor = '#ea580c'
-
   return (
     <div className="space-y-6">
       {/* Friendly rounded soft-color KPI cards using real data only */}
@@ -193,65 +168,22 @@ export function DashboardPage({ refreshKey = 0 }) {
         </div>
       </div>
 
-      {/* Simple friendly charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="surface-card rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-              <TrendingUp className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              {t.revenueByMonth}
-            </h2>
+      {/* Lazy-loaded simple charts */}
+      <Suspense
+        fallback={
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="surface-card h-80 animate-pulse rounded-3xl border border-slate-200/80 dark:border-slate-800/80" />
+            <div className="surface-card h-80 animate-pulse rounded-3xl border border-slate-200/80 dark:border-slate-800/80" />
           </div>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthChartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 13 }} />
-                <YAxis tick={{ fill: axisColor, fontSize: 12 }} width={64} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: '13px', fontWeight: 600 }} />
-                <Bar dataKey="paid" name={t.paid} stackId="a" fill={paidColor} radius={[0, 0, 6, 6]} />
-                <Bar dataKey="unpaid" name={t.unpaid} stackId="a" fill={unpaidColor} radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        <section className="surface-card rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-              <MapPin className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              {t.revenueByDestination}
-            </h2>
-          </div>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={destChartData}
-                layout="vertical"
-                margin={{ top: 8, right: 12, left: 8, bottom: 8 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} />
-                <XAxis type="number" tick={{ fill: axisColor, fontSize: 12 }} />
-                <YAxis
-                  type="category"
-                  dataKey="label"
-                  width={98}
-                  tick={{ fill: axisColor, fontSize: 13 }}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: '13px', fontWeight: 600 }} />
-                <Bar dataKey="paid" name={t.paid} stackId="b" fill={paidColor} />
-                <Bar dataKey="unpaid" name={t.unpaid} stackId="b" fill={unpaidColor} radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      </div>
+        }
+      >
+        <DashboardCharts
+          monthChartData={monthChartData}
+          destChartData={destChartData}
+          darkMode={darkMode}
+          t={t}
+        />
+      </Suspense>
 
       {/* Share Summary Action */}
       <div className="flex items-center justify-end">
@@ -355,74 +287,78 @@ export function DashboardPage({ refreshKey = 0 }) {
         </section>
       </div>
 
-      {/* Share Summary Table Modal */}
-      <ShareExportModal
-        open={shareOpen}
-        title={t.shareTable}
-        filename="transport-summary-report"
-        onClose={() => setShareOpen(false)}
-      >
-        <div className="space-y-5 text-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-            <div className="flex items-center gap-3">
-              <img
-                src="/icon.svg"
-                alt=""
-                className="h-11 w-11 rounded-xl"
-                referrerPolicy="no-referrer"
-              />
-              <div>
-                <h2 className="text-lg font-bold">{t.appName}</h2>
-                <p className="text-xs text-slate-500">
-                  {t.revenueByMonth} · {t.revenueByDestination}
-                </p>
+      {/* Share Summary Table Modal (lazy loaded) */}
+      {shareOpen && (
+        <Suspense fallback={null}>
+          <ShareExportModal
+            open={shareOpen}
+            title={t.shareTable}
+            filename="transport-summary-report"
+            onClose={() => setShareOpen(false)}
+          >
+            <div className="space-y-5 text-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/icon.svg"
+                    alt=""
+                    className="h-11 w-11 rounded-xl"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div>
+                    <h2 className="text-lg font-bold">{t.appName}</h2>
+                    <p className="text-xs text-slate-500">
+                      {t.revenueByMonth} · {t.revenueByDestination}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right text-sm tabular-nums">
+                  <p className="font-bold">
+                    {t.totalAmount}: {money(data.total_usd)}
+                  </p>
+                  <p className="font-semibold text-emerald-700">
+                    {t.paid}: {money(data.paid_usd)}
+                  </p>
+                  <p className="font-semibold text-orange-700">
+                    {t.unpaid}: {money(data.unpaid_usd)}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="text-right text-sm tabular-nums">
-              <p className="font-bold">
-                {t.totalAmount}: {money(data.total_usd)}
-              </p>
-              <p className="font-semibold text-emerald-700">
-                {t.paid}: {money(data.paid_usd)}
-              </p>
-              <p className="font-semibold text-orange-700">
-                {t.unpaid}: {money(data.unpaid_usd)}
-              </p>
-            </div>
-          </div>
 
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-slate-300 bg-slate-50 text-left">
-                <th className="px-3 py-2">{t.destination}</th>
-                <th className="px-3 py-2 text-right">{t.tripCount}</th>
-                <th className="px-3 py-2 text-right">{t.paid}</th>
-                <th className="px-3 py-2 text-right">{t.unpaid}</th>
-                <th className="px-3 py-2 text-right">{t.total}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(data.by_destination || []).map((row) => (
-                <tr key={row.province_id} className="border-b border-slate-200">
-                  <td className="px-3 py-2">{lang === 'km' ? row.name_km : row.name_en}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {formatNumber(row.item_count, lang)}
-                  </td>
-                  <td className="px-3 py-2 text-right font-medium text-emerald-700 tabular-nums">
-                    {money(row.paid_usd)}
-                  </td>
-                  <td className="px-3 py-2 text-right font-medium text-orange-700 tabular-nums">
-                    {money(row.unpaid_usd)}
-                  </td>
-                  <td className="px-3 py-2 text-right font-bold tabular-nums">
-                    {money(row.total_usd)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ShareExportModal>
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-300 bg-slate-50 text-left">
+                    <th className="px-3 py-2">{t.destination}</th>
+                    <th className="px-3 py-2 text-right">{t.tripCount}</th>
+                    <th className="px-3 py-2 text-right">{t.paid}</th>
+                    <th className="px-3 py-2 text-right">{t.unpaid}</th>
+                    <th className="px-3 py-2 text-right">{t.total}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.by_destination || []).map((row) => (
+                    <tr key={row.province_id} className="border-b border-slate-200">
+                      <td className="px-3 py-2">{lang === 'km' ? row.name_km : row.name_en}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {formatNumber(row.item_count, lang)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium text-emerald-700 tabular-nums">
+                        {money(row.paid_usd)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium text-orange-700 tabular-nums">
+                        {money(row.unpaid_usd)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-bold tabular-nums">
+                        {money(row.total_usd)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </ShareExportModal>
+        </Suspense>
+      )}
     </div>
   )
 }

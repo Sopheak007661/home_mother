@@ -98,6 +98,7 @@ All routes below require `auth:sanctum`, `active`, and `throttle:api` (60 reques
   }
   ```
 
+- **`GET /api/invoices/suggestions`** *(admin only)* — Lightweight autocomplete lists (`customers`, `plates`, `goods`, up to 15 distinct recent values each) so the invoice form never needs to load full invoice pages.
 - **`GET /api/invoices/{invoice}`** *(admin, viewer)* — Returns invoice, creator, items, provinces, and exact totals.
 - **`PUT /api/invoices/{invoice}`** *(admin only)* — Updates header + replaces items in one transaction. Keeps original `invoice_no`, locked `exchange_rate`, and `created_by`.
 - **`DELETE /api/invoices/{invoice}`** *(admin only)* — Soft-deletes invoice.

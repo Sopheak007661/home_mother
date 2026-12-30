@@ -49,11 +49,11 @@ class InvoiceController extends Controller
         }
 
         if (! empty($validated['from_date'])) {
-            $query->whereDate('invoice_date', '>=', $validated['from_date']);
+            $query->where('invoice_date', '>=', $validated['from_date']);
         }
 
         if (! empty($validated['to_date'])) {
-            $query->whereDate('invoice_date', '<=', $validated['to_date']);
+            $query->where('invoice_date', '<=', $validated['to_date']);
         }
 
         if (! empty($validated['currency'])) {
@@ -63,6 +63,48 @@ class InvoiceController extends Controller
         $perPage = (int) ($validated['per_page'] ?? 15);
 
         return InvoiceResource::collection($query->paginate($perPage));
+    }
+
+    public function suggestions(): JsonResponse
+    {
+        $this->authorize('viewAny', Invoice::class);
+
+        $customers = DB::table('invoices')
+            ->whereNull('deleted_at')
+            ->select('customer_name')
+            ->distinct()
+            ->orderByDesc('customer_name')
+            ->limit(15)
+            ->pluck('customer_name')
+            ->values();
+
+        $plates = DB::table('invoice_items')
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->whereNull('invoices.deleted_at')
+            ->select('invoice_items.truck_plate')
+            ->distinct()
+            ->orderBy('invoice_items.truck_plate')
+            ->limit(15)
+            ->pluck('truck_plate')
+            ->values();
+
+        $goods = DB::table('invoice_items')
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->whereNull('invoices.deleted_at')
+            ->select('invoice_items.goods_type')
+            ->distinct()
+            ->orderBy('invoice_items.goods_type')
+            ->limit(15)
+            ->pluck('goods_type')
+            ->values();
+
+        return response()->json([
+            'data' => [
+                'customers' => $customers,
+                'plates' => $plates,
+                'goods' => $goods,
+            ],
+        ]);
     }
 
     public function store(StoreInvoiceRequest $request, InvoiceNumberGenerator $generator): JsonResponse
@@ -84,9 +126,12 @@ class InvoiceController extends Controller
                 'created_by' => $request->user()->id,
             ]);
 
+            $now = now();
+            $rows = [];
             foreach ($validated['items'] as $itemData) {
                 $fee = MoneyCalculator::format((string) $itemData['fee'], 2);
-                $invoice->items()->create([
+                $rows[] = [
+                    'invoice_id' => $invoice->id,
                     'truck_plate' => $itemData['truck_plate'],
                     'origin_province_id' => $itemData['origin_province_id'],
                     'destination_province_id' => $itemData['destination_province_id'],
@@ -94,8 +139,12 @@ class InvoiceController extends Controller
                     'fee' => $fee,
                     'fee_usd' => MoneyCalculator::toUsd($fee, $validated['currency'], $exchangeRate),
                     'is_paid' => (bool) ($itemData['is_paid'] ?? false),
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+
+            InvoiceItem::query()->insert($rows);
 
             return $invoice;
         });
@@ -145,9 +194,12 @@ class InvoiceController extends Controller
 
             $invoice->items()->delete();
 
+            $now = now();
+            $rows = [];
             foreach ($validated['items'] as $itemData) {
                 $fee = MoneyCalculator::format((string) $itemData['fee'], 2);
-                $invoice->items()->create([
+                $rows[] = [
+                    'invoice_id' => $invoice->id,
                     'truck_plate' => $itemData['truck_plate'],
                     'origin_province_id' => $itemData['origin_province_id'],
                     'destination_province_id' => $itemData['destination_province_id'],
@@ -155,8 +207,12 @@ class InvoiceController extends Controller
                     'fee' => $fee,
                     'fee_usd' => MoneyCalculator::toUsd($fee, $validated['currency'], $exchangeRate),
                     'is_paid' => (bool) ($itemData['is_paid'] ?? false),
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+
+            InvoiceItem::query()->insert($rows);
         });
 
         $invoice->refresh()->load([
