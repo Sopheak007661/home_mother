@@ -15,6 +15,7 @@ use App\Services\AppearanceImageService;
 use App\Services\AppLogoService;
 use App\Services\AuditLogger;
 use App\Services\MoneyCalculator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -171,16 +172,27 @@ class SettingController extends Controller
     public function uploadLogo(
         UploadLogoRequest $request,
         AppLogoService $logoService
-    ): AppearanceSettingResource {
+    ): AppearanceSettingResource|JsonResponse {
+        if (! AppearanceSetting::hasLogoColumns()) {
+            return response()->json([
+                'message' => 'Logo storage is not initialized yet. Please run database migrations (php artisan migrate --force) on the backend server.',
+            ], 503);
+        }
+
         $appearance = AppearanceSetting::current();
         $oldDir = $appearance->app_logo_path;
 
         $newDir = $logoService->store($request->file('logo'));
 
-        $appearance->app_logo_path = $newDir;
-        $appearance->app_logo_version = ((int) $appearance->app_logo_version) + 1;
-        $appearance->updated_by = $request->user()->id;
-        $appearance->save();
+        try {
+            $appearance->app_logo_path = $newDir;
+            $appearance->app_logo_version = ((int) $appearance->app_logo_version) + 1;
+            $appearance->updated_by = $request->user()->id;
+            $appearance->save();
+        } catch (\Throwable $e) {
+            $logoService->delete($newDir);
+            throw $e;
+        }
 
         $logoService->delete($oldDir);
 
@@ -195,8 +207,14 @@ class SettingController extends Controller
     public function deleteLogo(
         Request $request,
         AppLogoService $logoService
-    ): AppearanceSettingResource {
+    ): AppearanceSettingResource|JsonResponse {
         $this->authorize('update', Setting::class);
+
+        if (! AppearanceSetting::hasLogoColumns()) {
+            return response()->json([
+                'message' => 'Logo storage is not initialized yet. Please run database migrations (php artisan migrate --force) on the backend server.',
+            ], 503);
+        }
 
         $appearance = AppearanceSetting::current();
         $oldDir = $appearance->app_logo_path;

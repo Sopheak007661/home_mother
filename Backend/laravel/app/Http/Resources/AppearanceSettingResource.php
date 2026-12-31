@@ -13,9 +13,10 @@ class AppearanceSettingResource extends JsonResource
     public function toArray(Request $request): array
     {
         $hasImage = is_string($this->background_image_path) && $this->background_image_path !== '';
-        $hasLogo = is_string($this->app_logo_path) && $this->app_logo_path !== '';
+        $logoPath = $this->resource?->getAttribute('app_logo_path');
+        $hasLogo = is_string($logoPath) && $logoPath !== '';
         $version = $this->updated_at?->timestamp ?? 0;
-        $logoVersion = (int) ($this->app_logo_version ?? 0);
+        $logoVersion = (int) ($this->resource?->getAttribute('app_logo_version') ?? 0);
 
         return [
             'background_preset' => $this->background_preset,

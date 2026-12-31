@@ -1,6 +1,6 @@
 import { resolveApiUrl } from './api'
 
-export const DEFAULT_LOGO_SRC = '/icon.svg'
+export const DEFAULT_LOGO_SRC = '/default-logo.png'
 
 export const DEFAULT_BRANDING = {
   has_app_logo: false,
@@ -75,11 +75,16 @@ export function applyBrandingToDocument(branding) {
     return
   }
 
-  setLinkHref('link[rel="icon"]', 'icon', '/icon.svg', { type: 'image/svg+xml', sizes: null })
-  setLinkHref('link[rel="apple-touch-icon"]', 'apple-touch-icon', '/apple-touch-icon.png', {
-    sizes: null,
+  setLinkHref('link[rel="icon"]', 'icon', '/favicon-64x64.png?v=2', {
+    type: 'image/png',
+    sizes: '64x64',
   })
-  setLinkHref('link[rel="manifest"]', 'manifest', '/manifest.webmanifest', {
-    crossorigin: null,
+  setLinkHref('link[rel="apple-touch-icon"]', 'apple-touch-icon', '/apple-touch-icon.png?v=2', {
+    sizes: '180x180',
   })
+  if (!import.meta.env.DEV) {
+    setLinkHref('link[rel="manifest"]', 'manifest', '/manifest.webmanifest', {
+      crossorigin: null,
+    })
+  }
 }

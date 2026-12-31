@@ -71,6 +71,22 @@ class AppLogoService
             ]);
         }
 
+        // Apply EXIF rotation for mobile JPEG photos so vertical shots stay upright.
+        if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($file->getRealPath());
+            $orientation = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+            $rotated = match ($orientation) {
+                3 => @imagerotate($source, 180, 0),
+                6 => @imagerotate($source, -90, 0),
+                8 => @imagerotate($source, 90, 0),
+                default => false,
+            };
+            if ($rotated !== false) {
+                imagedestroy($source);
+                $source = $rotated;
+            }
+        }
+
         $srcW = max(1, imagesx($source));
         $srcH = max(1, imagesy($source));
         $cropSize = min($srcW, $srcH);
@@ -81,17 +97,24 @@ class AppLogoService
         $disk = Storage::disk('local');
 
         try {
-            $disk->put($dir.'/'.self::SIZE_FILES['512'], $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 512, 0.0));
-            $disk->put($dir.'/'.self::SIZE_FILES['192'], $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 192, 0.0));
-            $disk->put($dir.'/'.self::SIZE_FILES['180'], $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 180, 0.0));
-            $disk->put($dir.'/'.self::SIZE_FILES['64'], $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 64, 0.0));
-            // Android maskable icons require ~12% safe-zone padding on all sides so circles/squircles do not clip edges.
-            $disk->put($dir.'/'.self::SIZE_FILES['maskable-512'], $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 512, 0.12));
-        } catch (\Throwable $e) {
+            $files = [
+                self::SIZE_FILES['512'] => $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 512, 0.0),
+                self::SIZE_FILES['192'] => $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 192, 0.0),
+                self::SIZE_FILES['180'] => $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 180, 0.0),
+                self::SIZE_FILES['64'] => $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 64, 0.0),
+                // Android maskable icons benefit from safe-zone padding so circles/squircles do not clip edges.
+                self::SIZE_FILES['maskable-512'] => $this->renderSquarePng($source, $cropX, $cropY, $cropSize, 512, 0.08),
+            ];
+            foreach ($files as $filename => $pngBytes) {
+                if (! $disk->put($dir.'/'.$filename, $pngBytes)) {
+                    throw new \RuntimeException('Failed to write icon file: '.$filename);
+                }
+            }
+        } catch (\Throwable) {
             $this->delete($dir);
             imagedestroy($source);
             throw ValidationException::withMessages([
-                'logo' => ['Could not process the uploaded logo image.'],
+                'logo' => ['Could not save the uploaded logo image on the server. Please check storage permissions and try again.'],
             ]);
         }
 

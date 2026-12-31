@@ -18,9 +18,10 @@ class BrandingController extends Controller
      */
     public function show(): JsonResponse
     {
-        $appearance = AppearanceSetting::currentOrDefault();
-        $hasLogo = is_string($appearance->app_logo_path) && $appearance->app_logo_path !== '';
-        $version = (int) ($appearance->app_logo_version ?? 0);
+        $hasColumns = AppearanceSetting::hasLogoColumns();
+        $appearance = $hasColumns ? AppearanceSetting::currentOrDefault() : null;
+        $hasLogo = $appearance !== null && is_string($appearance->app_logo_path) && $appearance->app_logo_path !== '';
+        $version = $appearance !== null ? (int) ($appearance->app_logo_version ?? 0) : 0;
 
         return response()->json([
             'data' => [
@@ -46,6 +47,7 @@ class BrandingController extends Controller
     public function logo(string $size, AppLogoService $logoService): BinaryFileResponse
     {
         abort_unless(isset(AppLogoService::SIZE_FILES[$size]), 404);
+        abort_unless(AppearanceSetting::hasLogoColumns(), 404);
 
         $appearance = AppearanceSetting::currentOrDefault();
         abort_if(empty($appearance->app_logo_path), 404);
@@ -66,9 +68,10 @@ class BrandingController extends Controller
      */
     public function manifest(Request $request): Response
     {
-        $appearance = AppearanceSetting::currentOrDefault();
-        $hasLogo = is_string($appearance->app_logo_path) && $appearance->app_logo_path !== '';
-        $version = (int) ($appearance->app_logo_version ?? 0);
+        $hasColumns = AppearanceSetting::hasLogoColumns();
+        $appearance = $hasColumns ? AppearanceSetting::currentOrDefault() : null;
+        $hasLogo = $appearance !== null && is_string($appearance->app_logo_path) && $appearance->app_logo_path !== '';
+        $version = $appearance !== null ? (int) ($appearance->app_logo_version ?? 0) : 0;
 
         $allowedOrigins = config('cors.allowed_origins', []);
         $originParam = rtrim(trim((string) $request->query('origin', '')), '/');

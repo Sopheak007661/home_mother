@@ -218,7 +218,7 @@ export const TRANSLATIONS = {
     appLogoRemoveBtn: 'ប្រើរូបដើមវិញ',
     logoSavedNotice: 'បានរក្សាទុករូបសញ្ញាកម្មវិធីថ្មីរួចរាល់។',
     logoRemovedNotice: 'បានត្រឡប់ទៅរូបសញ្ញាដើមវិញរួចរាល់។',
-    appLogoHomeScreenNote: 'ទទួលយក JPG, PNG ឬ WEBP (មិនលើស 2MB)។ ផ្ទាំងកម្មវិធីរុករក និង UI នឹងប្ដូរភ្លាមៗ។ សម្រាប់ទូរស័ព្ទដែលបានដំឡើងរួច អ្នកប្រើប្រហែលត្រូវលុប ហើយបន្ថែមទៅអេក្រង់ដើមម្ដងទៀតដើម្បីឃើញរូបថ្មី។',
+    appLogoHomeScreenNote: 'ទទួលយក JPG, PNG ឬ WEBP (រូបភាពធំពីទូរស័ព្ទនឹងត្រូវបង្រួមដោយស្វ័យប្រវត្តិ)។ ផ្ទាំងកម្មវិធីរុករក និង UI នឹងប្ដូរភ្លាមៗ។ សម្រាប់ទូរស័ព្ទដែលបានដំឡើងរួច អ្នកប្រើប្រហែលត្រូវលុប ហើយបន្ថែមទៅអេក្រង់ដើមម្ដងទៀតដើម្បីឃើញរូបថ្មី។',
   },
   en: {
     appName: 'Truck Transport Invoices',
@@ -432,6 +432,6 @@ export const TRANSLATIONS = {
     appLogoRemoveBtn: 'Reset to default logo',
     logoSavedNotice: 'App logo updated successfully.',
     logoRemovedNotice: 'Reset to the default app logo.',
-    appLogoHomeScreenNote: 'Accepts JPG, PNG, or WEBP (max 2 MB). Browser tabs and in-app headers update right away. On phones where the shortcut is already installed, remove and re-add it to the home screen to refresh the cached OS icon.',
+    appLogoHomeScreenNote: 'Accepts JPG, PNG, or WEBP (large phone photos are automatically resized). Browser tabs and in-app headers update right away. On phones where the shortcut is already installed, remove and re-add it to the home screen to refresh the cached OS icon.',
   },
 }

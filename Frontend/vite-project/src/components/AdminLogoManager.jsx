@@ -5,6 +5,89 @@ import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
 import { AppLogo } from './AppLogo'
 
+const ALLOWED_EXT_RE = /\.(jpe?g|png|webp)$/i
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp'])
+const MAX_SERVER_BYTES = 2 * 1024 * 1024
+
+function isSupportedImageFile(file) {
+  if (!file) return false
+  if (ALLOWED_MIME_TYPES.has(file.type)) return true
+  if (!file.type && ALLOWED_EXT_RE.test(file.name || '')) return true
+  return false
+}
+
+/**
+ * Center-crop and resize an uploaded image to a 512x512 PNG/JPEG on the client
+ * when the original exceeds the 2 MB server limit or is very large on mobile.
+ */
+function prepareLogoFile(file) {
+  return new Promise((resolve, reject) => {
+    const needsResize = file.size > MAX_SERVER_BYTES || file.type === 'image/jpg'
+    if (!needsResize) {
+      resolve(file)
+      return
+    }
+
+    const img = new Image()
+    const objectUrl = URL.createObjectURL(file)
+
+    img.onload = () => {
+      try {
+        const size = 512
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl)
+          resolve(file)
+          return
+        }
+
+        const srcW = img.naturalWidth || img.width || 1
+        const srcH = img.naturalHeight || img.height || 1
+        const crop = Math.min(srcW, srcH)
+        const sx = Math.floor((srcW - crop) / 2)
+        const sy = Math.floor((srcH - crop) / 2)
+        ctx.drawImage(img, sx, sy, crop, crop, 0, 0, size, size)
+
+        canvas.toBlob(
+          (pngBlob) => {
+            if (pngBlob && pngBlob.size <= MAX_SERVER_BYTES) {
+              URL.revokeObjectURL(objectUrl)
+              resolve(new File([pngBlob], 'app-logo.png', { type: 'image/png' }))
+              return
+            }
+            canvas.toBlob(
+              (jpgBlob) => {
+                URL.revokeObjectURL(objectUrl)
+                if (jpgBlob && jpgBlob.size <= MAX_SERVER_BYTES) {
+                  resolve(new File([jpgBlob], 'app-logo.jpg', { type: 'image/jpeg' }))
+                } else {
+                  reject(new Error('LOGO_TOO_LARGE'))
+                }
+              },
+              'image/jpeg',
+              0.9
+            )
+          },
+          'image/png'
+        )
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl)
+        reject(err)
+      }
+    }
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error('LOGO_DECODE_FAILED'))
+    }
+
+    img.src = objectUrl
+  })
+}
+
 /**
  * Admin-managed app profile & home screen logo manager.
  * Viewers see a clean read-only preview across desktop, phone, and app header.
@@ -24,20 +107,17 @@ export function AdminLogoManager({ onSaved }) {
     setError('')
     setNotice('')
 
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    if (!isSupportedImageFile(file)) {
       setError(t.photoInvalidError)
       return
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setError(t.photoInvalidError)
-      return
-    }
-
-    const formData = new FormData()
-    formData.append('logo', file)
 
     setBusy(true)
     try {
+      const preparedFile = await prepareLogoFile(file)
+      const formData = new FormData()
+      formData.append('logo', preparedFile)
+
       const res = await api.uploadLogo(formData)
       if (res?.data) {
         applySharedAppearance(res.data, false)
@@ -45,7 +125,11 @@ export function AdminLogoManager({ onSaved }) {
       setNotice(t.logoSavedNotice)
       onSaved?.()
     } catch (err) {
-      setError(getErrorMessage(err, t))
+      if (err?.message === 'LOGO_TOO_LARGE' || err?.message === 'LOGO_DECODE_FAILED') {
+        setError(t.photoInvalidError)
+      } else {
+        setError(getErrorMessage(err, t))
+      }
     } finally {
       setBusy(false)
     }
