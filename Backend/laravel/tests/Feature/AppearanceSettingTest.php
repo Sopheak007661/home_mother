@@ -67,7 +67,7 @@ class AppearanceSettingTest extends TestCase
                 'accent_color' => 'emerald',
                 'theme_mode' => 'dark',
             ])
-            ->assertOk()
+            ->assertSuccessful()
             ->assertJsonPath('data.background_preset', 'meadow')
             ->assertJsonPath('data.accent_color', 'emerald')
             ->assertJsonPath('data.theme_mode', 'dark');
@@ -106,7 +106,7 @@ class AppearanceSettingTest extends TestCase
                 'image' => UploadedFile::fake()->image('road.jpg', 320, 240),
             ], ['Accept' => 'application/json']);
 
-        $upload->assertOk()
+        $upload->assertCreated()
             ->assertJsonPath('data.has_background_image', true)
             ->assertJsonMissingPath('data.background_image_path');
 
