@@ -1,13 +1,14 @@
 import { Lock, LogIn, Mail, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AppearanceBackground } from '../components/AppearanceBackground'
+import { AppLogo } from '../components/AppLogo'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { api, getErrorMessage } from '../lib/api'
-import { getPreset } from '../lib/appearance'
 
 export function LoginPage() {
   const { login, sessionExpired, clearSessionExpired } = useAuth()
-  const { lang, toggleLang, darkMode, toggleDarkMode, appearance, t } = usePreferences()
+  const { lang, toggleLang, darkMode, toggleDarkMode, t } = usePreferences()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -37,13 +38,9 @@ export function LoginPage() {
     }
   }
 
-  const preset = getPreset(appearance.background_preset)
-
   return (
-    <div
-      className="flex min-h-screen flex-col px-4 py-6 text-slate-900 dark:text-slate-100"
-      style={{ backgroundImage: darkMode ? preset.darkBg : preset.lightBg }}
-    >
+    <div className="relative flex min-h-screen flex-col px-4 py-6 text-slate-900 dark:text-slate-100">
+      <AppearanceBackground />
       <div className="mx-auto flex w-full max-w-md items-center justify-end gap-2">
         <button
           type="button"
@@ -65,12 +62,7 @@ export function LoginPage() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
         <div className="surface-card animate-pop-in rounded-3xl border border-slate-200/90 p-6 shadow-xl dark:border-slate-800/90 sm:p-8">
           <div className="flex flex-col items-center text-center">
-            <img
-              src="/icon.svg"
-              alt={t.appName}
-              className="h-20 w-20 rounded-3xl shadow-md"
-              referrerPolicy="no-referrer"
-            />
+            <AppLogo alt={t.appName} className="h-20 w-20 rounded-3xl shadow-md" />
             <h1 className="mt-4 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {t.appName}
             </h1>

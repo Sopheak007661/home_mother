@@ -9,10 +9,13 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AdminLogoManager } from '../components/AdminLogoManager'
+import { BackgroundStudioPanel } from '../components/BackgroundStudio'
 import { PWAInstallButton } from '../components/PWAInstallButton'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
@@ -166,15 +169,37 @@ export function SettingsPage({ onSaved }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Shared Appearance & Background Studio */}
+      {/* Admin-managed App Profile & Home Screen Logo */}
+      <AdminLogoManager onSaved={onSaved} />
+
+      {/* Personal Background, Animation & Music Studio (UI-only, available to every user) */}
+      <section className="surface-card space-y-5 rounded-3xl border border-slate-200/80 p-4 shadow-sm dark:border-slate-800/80 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="accent-soft-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+            <Sparkles className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              {t.studioTitle}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+              {t.studioSubtitle}
+            </p>
+          </div>
+        </div>
+
+        <BackgroundStudioPanel />
+      </section>
+
+      {/* Shared Appearance & Background (synced for all users by Admin) */}
       <section className="surface-card space-y-5 rounded-3xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800/80 sm:p-6">
         <div className="flex items-start gap-3">
           <span className="accent-soft-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
             <Palette className="h-6 w-6" aria-hidden="true" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              {t.appearanceTitle}
+              {isAdmin ? t.sharedLookAdminTitle : t.appearanceTitle}
             </h2>
             <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
               {isAdmin ? t.appearanceAdminHint : t.appearanceViewerHint}
@@ -255,7 +280,7 @@ export function SettingsPage({ onSaved }) {
                 {t.presetsLabel}
               </p>
               <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-8">
-                {BACKGROUND_PRESETS.map((preset) => {
+                {BACKGROUND_PRESETS.slice(0, 8).map((preset) => {
                   const selected = draftPreset === preset.id
                   return (
                     <button
@@ -276,7 +301,7 @@ export function SettingsPage({ onSaved }) {
                           <Check className="h-5 w-5 text-slate-900 stroke-[3]" aria-hidden="true" />
                         )}
                       </span>
-                      <span className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <span className="max-w-full truncate text-[11px] font-bold text-slate-700 dark:text-slate-300">
                         {lang === 'km' ? preset.labelKm : preset.labelEn}
                       </span>
                     </button>
@@ -312,7 +337,7 @@ export function SettingsPage({ onSaved }) {
                           <Check className="h-5 w-5 text-white stroke-[3]" aria-hidden="true" />
                         )}
                       </span>
-                      <span className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <span className="max-w-full truncate text-[11px] font-bold text-slate-700 dark:text-slate-300">
                         {lang === 'km' ? color.labelKm : color.labelEn}
                       </span>
                     </button>
@@ -473,7 +498,7 @@ export function SettingsPage({ onSaved }) {
           {t.displayPreferences}
         </h2>
         <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <span className="text-base font-semibold text-slate-700 dark:text-slate-300">
               {t.languageLabel}
             </span>
@@ -481,7 +506,7 @@ export function SettingsPage({ onSaved }) {
               <button
                 type="button"
                 onClick={() => setLang('km')}
-                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
+                className={`min-h-[48px] rounded-2xl px-4 text-sm font-bold sm:px-5 ${
                   lang === 'km'
                     ? 'btn-accent'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -492,7 +517,7 @@ export function SettingsPage({ onSaved }) {
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
+                className={`min-h-[48px] rounded-2xl px-4 text-sm font-bold sm:px-5 ${
                   lang === 'en'
                     ? 'btn-accent'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -503,7 +528,7 @@ export function SettingsPage({ onSaved }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <span className="text-base font-semibold text-slate-700 dark:text-slate-300">
               {t.currencyDisplayLabel}
             </span>
@@ -511,7 +536,7 @@ export function SettingsPage({ onSaved }) {
               <button
                 type="button"
                 onClick={() => setDisplayCurrency('USD')}
-                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
+                className={`min-h-[48px] rounded-2xl px-4 text-sm font-bold sm:px-5 ${
                   displayCurrency === 'USD'
                     ? 'btn-accent'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -522,7 +547,7 @@ export function SettingsPage({ onSaved }) {
               <button
                 type="button"
                 onClick={() => setDisplayCurrency('KHR')}
-                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
+                className={`min-h-[48px] rounded-2xl px-4 text-sm font-bold sm:px-5 ${
                   displayCurrency === 'KHR'
                     ? 'btn-accent'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -533,7 +558,7 @@ export function SettingsPage({ onSaved }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <span className="text-base font-semibold text-slate-700 dark:text-slate-300">
               {t.themeLabel}
             </span>
@@ -541,7 +566,7 @@ export function SettingsPage({ onSaved }) {
               <button
                 type="button"
                 onClick={() => setDarkMode(false)}
-                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
+                className={`min-h-[48px] rounded-2xl px-4 text-sm font-bold sm:px-5 ${
                   !darkMode
                     ? 'btn-accent'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -552,7 +577,7 @@ export function SettingsPage({ onSaved }) {
               <button
                 type="button"
                 onClick={() => setDarkMode(true)}
-                className={`min-h-[48px] rounded-2xl px-5 text-sm font-bold ${
+                className={`min-h-[48px] rounded-2xl px-4 text-sm font-bold sm:px-5 ${
                   darkMode
                     ? 'btn-accent'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -575,14 +600,14 @@ export function SettingsPage({ onSaved }) {
           <span className="accent-soft-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               {t.securitySummary}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {t.securityNote}
             </p>
-            <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <p className="mt-2 break-words text-sm font-semibold text-slate-700 dark:text-slate-300">
               {user?.name} · {user?.email} · {isAdmin ? t.adminRole : t.viewerRole}
             </p>
           </div>

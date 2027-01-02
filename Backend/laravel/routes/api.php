@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BrandingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\ProvinceController;
@@ -12,6 +13,15 @@ use Illuminate\Support\Facades\Route;
 Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('api.auth.login');
+
+// Public read-only app branding so browser tabs, login screens, iOS, and Android launchers can fetch the logo.
+Route::get('/branding', [BrandingController::class, 'show'])
+    ->name('api.branding.show');
+Route::get('/branding/logo/{size}', [BrandingController::class, 'logo'])
+    ->whereIn('size', ['64', '180', '192', '512', 'maskable-512'])
+    ->name('api.branding.logo');
+Route::get('/branding/manifest.webmanifest', [BrandingController::class, 'manifest'])
+    ->name('api.branding.manifest');
 
 Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function (): void {
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('api.auth.logout');
@@ -38,6 +48,11 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
         ->name('api.settings.appearance.background.delete');
     Route::post('/settings/appearance/reset', [SettingController::class, 'resetAppearance'])
         ->name('api.settings.appearance.reset');
+    Route::post('/settings/appearance/logo', [SettingController::class, 'uploadLogo'])
+        ->middleware('throttle:uploads')
+        ->name('api.settings.appearance.logo.upload');
+    Route::delete('/settings/appearance/logo', [SettingController::class, 'deleteLogo'])
+        ->name('api.settings.appearance.logo.delete');
 
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('api.invoices.index');
     Route::get('/invoices/suggestions', [InvoiceController::class, 'suggestions'])->name('api.invoices.suggestions');

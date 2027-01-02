@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { AppLogo } from '../components/AppLogo'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
@@ -328,19 +329,21 @@ export function InvoicesPage({
                       {inv.invoice_no} · {formatDate(inv.invoice_date, lang)}
                     </p>
                   </div>
-                  {renderStatusBadge(inv.payment_status)}
+                  <div className="shrink-0 whitespace-nowrap">
+                    {renderStatusBadge(inv.payment_status)}
+                  </div>
                 </div>
 
-                <div className="mt-3 flex items-baseline justify-between border-t border-slate-200/70 pt-3 dark:border-slate-800/70">
-                  <span className="text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800/70">
+                  <span className="shrink-0 text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                     {formatNumber(inv.items?.length || 0, lang)} {t.tripCount}
                   </span>
-                  <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
+                  <span className="truncate text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums sm:text-2xl">
                     {displayInvoiceTotal(inv)}
                   </span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-4 gap-2">
+                <div className={`mt-3 grid gap-2 ${isAdmin ? 'grid-cols-4' : 'grid-cols-2'}`}>
                   <button
                     type="button"
                     onClick={() => setViewing(inv)}
@@ -475,8 +478,8 @@ export function InvoicesPage({
 
           {/* Pagination */}
           {meta.last_page > 1 && (
-            <div className="surface-card flex items-center justify-between rounded-3xl border border-slate-200/80 px-5 py-3 shadow-sm dark:border-slate-800/80">
-              <span className="text-base font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+            <div className="surface-card flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 px-4 py-3 shadow-sm dark:border-slate-800/80 sm:px-5">
+              <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 tabular-nums sm:text-base">
                 {t.pageOf} {formatNumber(meta.current_page, lang)} /{' '}
                 {formatNumber(meta.last_page, lang)}
               </span>
@@ -510,20 +513,20 @@ export function InvoicesPage({
           role="dialog"
           aria-modal="true"
         >
-          <div className="animate-slide-up flex max-h-[92vh] w-full max-w-3xl flex-col rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <div className="animate-slide-up flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 dark:border-slate-800 sm:px-5 sm:py-4">
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
                   {viewing.customer_name}
                 </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+                <p className="truncate text-sm text-slate-500 dark:text-slate-400 tabular-nums">
                   {viewing.invoice_no} · {formatDate(viewing.invoice_date, lang)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setViewing(null)}
-                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 sm:min-h-[48px] sm:min-w-[48px]"
                 aria-label={t.close}
               >
                 <X className="h-5 w-5" />
@@ -635,76 +638,116 @@ export function InvoicesPage({
             filename={sharing.invoice_no}
             onClose={() => setSharing(null)}
           >
-            <div className="space-y-5 text-slate-900">
-              <div className="flex items-start justify-between border-b border-slate-200 pb-4">
-                <div className="flex items-center gap-3">
-                  <img
-                    src="/icon.svg"
-                    alt=""
-                    className="h-11 w-11 rounded-xl"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div>
-                    <h2 className="text-lg font-bold">{t.appName}</h2>
-                    <p className="text-sm text-slate-600">{sharing.customer_name}</p>
+            <div className="space-y-4 text-slate-900 sm:space-y-5">
+              <div className="flex flex-col gap-3 border-b border-slate-200 pb-3.5 sm:flex-row sm:items-start sm:justify-between sm:pb-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <AppLogo alt="" className="h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold leading-snug sm:text-lg">{t.appName}</h2>
+                    <p className="truncate text-sm text-slate-600">{sharing.customer_name}</p>
                   </div>
                 </div>
-                <div className="text-right text-sm tabular-nums">
-                  <p className="font-bold">{sharing.invoice_no}</p>
-                  <p className="text-slate-600">{formatDate(sharing.invoice_date, lang)}</p>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm tabular-nums sm:block sm:shrink-0 sm:bg-transparent sm:p-0 sm:text-right">
+                  <p className="font-bold whitespace-nowrap">{sharing.invoice_no}</p>
+                  <p className="text-slate-600 whitespace-nowrap">
+                    {formatDate(sharing.invoice_date, lang)}
+                  </p>
                 </div>
               </div>
 
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-300 bg-slate-50 text-left">
-                    <th className="px-3 py-2">{t.truckPlate}</th>
-                    <th className="px-3 py-2">
-                      {t.origin} → {t.destination}
-                    </th>
-                    <th className="px-3 py-2">{t.goodsType}</th>
-                    <th className="px-3 py-2 text-right">{t.fee}</th>
-                    <th className="px-3 py-2 text-right">{t.status}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(sharing.items || []).map((item) => (
-                    <tr key={item.id} className="border-b border-slate-200">
-                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">{item.truck_plate}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {(lang === 'km'
-                          ? item.origin_province?.name_km
-                          : item.origin_province?.name_en) || '—'}{' '}
-                        →{' '}
-                        {(lang === 'km'
-                          ? item.destination_province?.name_km
-                          : item.destination_province?.name_en) || '—'}
-                      </td>
-                      <td className="px-3 py-2">{item.goods_type}</td>
-                      <td className="px-3 py-2 text-right font-medium tabular-nums whitespace-nowrap">
+              {/* Mobile receipt-style rows (prevents horizontal clipping on phone screens) */}
+              <div className="space-y-2.5 sm:hidden">
+                {(sharing.items || []).map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 tabular-nums">{item.truck_plate}</p>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          {(lang === 'km'
+                            ? item.origin_province?.name_km
+                            : item.origin_province?.name_en) || '—'}{' '}
+                          →{' '}
+                          {(lang === 'km'
+                            ? item.destination_province?.name_km
+                            : item.destination_province?.name_en) || '—'}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-right text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">
                         {formatNativeMoney(item.fee, sharing.currency, lang)}
-                      </td>
-                      <td
-                        className={`px-3 py-2 text-right font-bold whitespace-nowrap ${
+                      </p>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/80 pt-2 text-xs">
+                      <span className="truncate text-slate-600">{item.goods_type}</span>
+                      <span
+                        className={`shrink-0 font-bold whitespace-nowrap ${
                           item.is_paid ? 'text-emerald-700' : 'text-orange-700'
                         }`}
                       >
                         {item.is_paid ? t.paid : t.unpaid}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-              <div className="flex items-center justify-between pt-2 text-sm tabular-nums">
-                <span className="text-slate-500">
+              {/* Tablet / Desktop full table */}
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-300 bg-slate-50 text-left">
+                      <th className="px-3 py-2">{t.truckPlate}</th>
+                      <th className="px-3 py-2">
+                        {t.origin} → {t.destination}
+                      </th>
+                      <th className="px-3 py-2">{t.goodsType}</th>
+                      <th className="px-3 py-2 text-right">{t.fee}</th>
+                      <th className="px-3 py-2 text-right">{t.status}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(sharing.items || []).map((item) => (
+                      <tr key={item.id} className="border-b border-slate-200">
+                        <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                          {item.truck_plate}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          {(lang === 'km'
+                            ? item.origin_province?.name_km
+                            : item.origin_province?.name_en) || '—'}{' '}
+                          →{' '}
+                          {(lang === 'km'
+                            ? item.destination_province?.name_km
+                            : item.destination_province?.name_en) || '—'}
+                        </td>
+                        <td className="px-3 py-2">{item.goods_type}</td>
+                        <td className="px-3 py-2 text-right font-medium tabular-nums whitespace-nowrap">
+                          {formatNativeMoney(item.fee, sharing.currency, lang)}
+                        </td>
+                        <td
+                          className={`px-3 py-2 text-right font-bold whitespace-nowrap ${
+                            item.is_paid ? 'text-emerald-700' : 'text-orange-700'
+                          }`}
+                        >
+                          {item.is_paid ? t.paid : t.unpaid}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-col gap-2 border-t border-slate-200 pt-3 text-sm tabular-nums sm:flex-row sm:items-center sm:justify-between sm:border-t-0 sm:pt-2">
+                <span className="text-xs text-slate-500 sm:text-sm">
                   {t.exchangeRate}: {formatNumber(sharing.exchange_rate, lang)} ៛ / $1
                 </span>
-                <div className="text-right">
-                  <p className="text-lg font-bold">
+                <div className="flex items-baseline justify-between gap-2 sm:block sm:text-right">
+                  <p className="text-base font-bold sm:text-lg whitespace-nowrap">
                     {t.total}: {formatNativeMoney(sharing.total_fee, sharing.currency, lang)}
                   </p>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 whitespace-nowrap">
                     USD: {formatFromUsd(sharing.total_fee_usd, 'USD', sharing.exchange_rate, lang)}
                   </p>
                 </div>

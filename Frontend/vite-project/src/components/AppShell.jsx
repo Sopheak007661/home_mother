@@ -5,6 +5,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Music2,
   Palette,
   Plus,
   QrCode,
@@ -18,12 +19,23 @@ import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { useOnlineStatus } from '../hooks/usePWAInstall'
 import { AppearanceBackground } from './AppearanceBackground'
+import { AppLogo } from './AppLogo'
+import { BackgroundMusicBar } from './BackgroundMusicBar'
 import { PWAInstallButton } from './PWAInstallButton'
 
 export function AppShell({ currentPage, onNavigate, onNewInvoice, title, children }) {
   const { user, isAdmin, logout } = useAuth()
-  const { lang, toggleLang, displayCurrency, toggleCurrency, darkMode, toggleDarkMode, t } =
-    usePreferences()
+  const {
+    lang,
+    toggleLang,
+    displayCurrency,
+    toggleCurrency,
+    darkMode,
+    toggleDarkMode,
+    openStudio,
+    musicPlaying,
+    t,
+  } = usePreferences()
   const isOnline = useOnlineStatus()
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -72,7 +84,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
   }
 
   return (
-    <div className="relative min-h-screen text-slate-900 dark:text-slate-100">
+    <div className="relative min-h-screen overflow-x-clip text-slate-900 dark:text-slate-100">
       <AppearanceBackground />
 
       {/* Desktop friendly colorful icon sidebar */}
@@ -81,12 +93,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
         className="surface-card fixed inset-y-0 left-0 z-30 hidden w-[92px] flex-col border-r border-slate-200/80 dark:border-slate-800/80 md:flex"
       >
         <div className="flex h-[72px] items-center justify-center border-b border-slate-200/70 px-3 dark:border-slate-800/70">
-          <img
-            src="/icon.svg"
-            alt={t.appName}
-            className="h-11 w-11 rounded-2xl shadow-sm"
-            referrerPolicy="no-referrer"
-          />
+          <AppLogo alt={t.appName} className="h-11 w-11 rounded-2xl shadow-sm" />
         </div>
 
         {isAdmin && (
@@ -133,7 +140,20 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
           })}
         </nav>
 
-        <div className="border-t border-slate-200/70 p-2.5 dark:border-slate-800/70">
+        <div className="space-y-2 border-t border-slate-200/70 p-2.5 dark:border-slate-800/70">
+          <button
+            type="button"
+            onClick={() => openStudio('music')}
+            className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+              musicPlaying
+                ? 'accent-soft-bg'
+                : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
+            }`}
+            title={t.openStudio}
+          >
+            <Music2 className="h-5 w-5" aria-hidden="true" />
+            <span className="max-w-full truncate text-[11px] font-bold">{t.studioNavShort}</span>
+          </button>
           <button
             type="button"
             onClick={logout}
@@ -149,24 +169,19 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
       {/* Main viewport */}
       <div className="flex min-h-screen flex-col md:pl-[92px]">
         {/* Clean compact top bar */}
-        <header className="surface-card sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-slate-200/80 px-4 dark:border-slate-800/80 md:h-[72px] md:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <img
-              src="/icon.svg"
-              alt={t.appName}
-              className="h-9 w-9 shrink-0 rounded-xl shadow-xs md:hidden"
-              referrerPolicy="no-referrer"
-            />
-            <h1 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100 md:text-xl whitespace-nowrap">
+        <header className="surface-card sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800/80 sm:px-4 md:h-[72px] md:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <AppLogo alt={t.appName} className="h-9 w-9 shrink-0 rounded-xl shadow-xs md:hidden" />
+            <h1 className="truncate text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg md:text-xl whitespace-nowrap">
               {title}
             </h1>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={toggleCurrency}
-              className="inline-flex min-h-[48px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0 tabular-nums"
+              className="inline-flex min-h-[44px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 sm:min-h-[48px] sm:px-3 whitespace-nowrap shrink-0 tabular-nums"
               title={t.currencyDisplayLabel}
             >
               {displayCurrency === 'USD' ? '$' : '៛'}
@@ -175,15 +190,28 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex min-h-[48px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] items-center rounded-2xl border border-slate-200/90 bg-white/80 px-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 sm:min-h-[48px] sm:px-3 whitespace-nowrap shrink-0"
               title={t.languageLabel}
             >
               {lang === 'km' ? 'ខ្មែរ' : 'EN'}
             </button>
             <button
               type="button"
+              onClick={() => openStudio('music')}
+              className={`hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border transition-colors sm:inline-flex sm:min-h-[48px] sm:min-w-[48px] shrink-0 ${
+                musicPlaying
+                  ? 'btn-accent border-transparent shadow-xs'
+                  : 'border-slate-200/90 bg-white/80 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700'
+              }`}
+              aria-label={t.openStudio}
+              title={t.openStudio}
+            >
+              <Music2 className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               onClick={toggleDarkMode}
-              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl border border-slate-200/90 bg-white/80 text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 shrink-0"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border border-slate-200/90 bg-white/80 text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700 sm:min-h-[48px] sm:min-w-[48px] shrink-0"
               aria-label={darkMode ? t.lightMode : t.darkMode}
               title={darkMode ? t.lightMode : t.darkMode}
             >
@@ -343,7 +371,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
             className="animate-slide-up pb-safe w-full max-w-lg rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
                   {user?.name}
@@ -355,7 +383,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 aria-label={t.close}
               >
                 <X className="h-5 w-5" />
@@ -397,6 +425,21 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
                 {darkMode ? <Sun className="h-7 w-7" /> : <Moon className="h-7 w-7" />}
                 <span className="text-sm font-bold">{darkMode ? t.lightMode : t.darkMode}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false)
+                  openStudio('music')
+                }}
+                className={`col-span-2 flex min-h-[60px] items-center justify-center gap-2.5 rounded-2xl px-4 text-sm font-bold transition-transform active:scale-95 ${
+                  musicPlaying
+                    ? 'btn-accent shadow-sm'
+                    : 'bg-teal-50 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300'
+                }`}
+              >
+                <Music2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.studioTitle}</span>
+              </button>
             </div>
 
             <div className="mt-4 space-y-2.5">
@@ -416,6 +459,7 @@ export function AppShell({ currentPage, onNavigate, onNewInvoice, title, childre
           </div>
         </div>
       )}
+      <BackgroundMusicBar />
     </div>
   )
 }

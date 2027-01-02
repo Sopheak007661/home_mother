@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Banknote,
   Check,
   CheckCircle2,
   Clock,
@@ -95,16 +94,10 @@ export function InvoiceFormModal({
           !row.truck_plate.trim() ||
           !row.origin_province_id ||
           !row.destination_province_id ||
-          !row.goods_type.trim()
+          !row.goods_type.trim() ||
+          !/^\d{1,13}(\.\d{1,2})?$/.test(String(row.fee).trim())
       )
       if (incomplete) {
-        setError(t.err422)
-        return false
-      }
-    }
-    if (targetStep === 3) {
-      const invalidFee = items.some((row) => !/^\d{1,13}(\.\d{1,2})?$/.test(String(row.fee).trim()))
-      if (invalidFee) {
         setError(t.err422)
         return false
       }
@@ -114,7 +107,7 @@ export function InvoiceFormModal({
 
   const goNext = () => {
     if (validateStep(step)) {
-      setStep((s) => Math.min(3, s + 1))
+      setStep((s) => Math.min(2, s + 1))
     }
   }
 
@@ -125,7 +118,7 @@ export function InvoiceFormModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!validateStep(1) || !validateStep(2) || !validateStep(3)) return
+    if (!validateStep(1) || !validateStep(2)) return
 
     setError('')
     setSaving(true)
@@ -159,15 +152,8 @@ export function InvoiceFormModal({
 
   const steps = [
     { id: 1, label: t.stepCustomer, icon: User },
-    { id: 2, label: t.stepTruck, icon: Truck },
-    { id: 3, label: t.stepPrice, icon: Banknote },
+    { id: 2, label: t.stepTruckPrice, icon: Truck },
   ]
-
-  const provinceName = (id) => {
-    const found = provinces.find((p) => String(p.id) === String(id))
-    if (!found) return '—'
-    return lang === 'km' ? found.name_km : found.name_en
-  }
 
   return (
     <div
@@ -175,24 +161,24 @@ export function InvoiceFormModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="animate-slide-up flex max-h-[94vh] w-full max-w-2xl flex-col rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl">
+      <div className="animate-slide-up flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-3xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 dark:border-slate-800 sm:px-5 sm:py-4">
+          <h2 className="min-w-0 truncate text-lg font-bold text-slate-900 dark:text-slate-100">
             {isEditing ? `${t.editInvoice} · ${invoice.invoice_no}` : t.newInvoice}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 sm:min-h-[48px] sm:min-w-[48px]"
             aria-label={t.close}
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Visual 3-step indicator */}
-        <div className="grid grid-cols-3 gap-2 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/40">
+        {/* Visual 2-step indicator */}
+        <div className="grid grid-cols-2 gap-2 border-b border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40 sm:gap-2.5 sm:px-5 sm:py-3">
           {steps.map((s) => {
             const Icon = s.icon
             const active = step === s.id
@@ -206,7 +192,7 @@ export function InvoiceFormModal({
                     setStep(s.id)
                   }
                 }}
-                className={`flex min-h-[50px] items-center justify-center gap-2 rounded-2xl px-2 text-sm font-bold transition-all ${
+                className={`flex min-h-[46px] min-w-0 items-center justify-center gap-1 rounded-2xl px-1.5 text-xs font-bold transition-all sm:min-h-[50px] sm:gap-2 sm:px-2 sm:text-sm ${
                   active
                     ? 'btn-accent shadow-sm'
                     : done
@@ -215,9 +201,9 @@ export function InvoiceFormModal({
                 }`}
               >
                 {done ? (
-                  <Check className="h-5 w-5 shrink-0 stroke-[2.6]" aria-hidden="true" />
+                  <Check className="h-4 w-4 shrink-0 stroke-[2.6] sm:h-5 sm:w-5" aria-hidden="true" />
                 ) : (
-                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <Icon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
                 )}
                 <span className="truncate">{s.label}</span>
               </button>
@@ -226,7 +212,7 @@ export function InvoiceFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
             {error && (
               <div
                 role="alert"
@@ -318,7 +304,7 @@ export function InvoiceFormModal({
               </div>
             )}
 
-            {/* STEP 2: Truck & Goods */}
+            {/* STEP 2: Truck Details, Price & Payment Status together */}
             {step === 2 && (
               <div className="animate-slide-up space-y-4">
                 {items.map((item, idx) => (
@@ -326,16 +312,18 @@ export function InvoiceFormModal({
                     key={idx}
                     className="space-y-4 rounded-3xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
-                        <Truck className="h-5 w-5 accent-text" aria-hidden="true" />
-                        {t.stepTruck} #{idx + 1}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex min-w-0 items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
+                        <Truck className="h-5 w-5 shrink-0 accent-text" aria-hidden="true" />
+                        <span className="truncate">
+                          {t.stepTruck} #{idx + 1}
+                        </span>
                       </span>
                       {items.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeRow(idx)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-red-50 px-3 text-sm font-bold text-red-600 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-400"
+                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-red-50 px-3 text-sm font-bold text-red-600 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-400"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                           <span>{t.removeItem}</span>
@@ -441,6 +429,52 @@ export function InvoiceFormModal({
                         </div>
                       )}
                     </div>
+
+                    {/* Price & Payment Status right inside the same truck card */}
+                    <div className="space-y-3 border-t border-slate-200/80 pt-4 dark:border-slate-800">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-300">
+                          {t.fee} ({currency === 'USD' ? '$ USD' : '៛ KHR'})
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          required
+                          pattern="^\d{1,13}(\.\d{1,2})?$"
+                          placeholder={currency === 'KHR' ? '480000' : '220'}
+                          value={item.fee}
+                          onChange={(e) => updateItem(idx, 'fee', e.target.value)}
+                          className="min-h-[56px] w-full rounded-2xl border border-slate-300 bg-white px-4 text-2xl font-extrabold tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => updateItem(idx, 'is_paid', true)}
+                          className={`flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-2 px-3 text-sm font-bold transition-all sm:text-base ${
+                            item.is_paid
+                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                              : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
+                          }`}
+                        >
+                          <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t.paid}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateItem(idx, 'is_paid', false)}
+                          className={`flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-2 px-3 text-sm font-bold transition-all sm:text-base ${
+                            !item.is_paid
+                              ? 'border-orange-500 bg-orange-500 text-white shadow-sm'
+                              : 'border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300'
+                          }`}
+                        >
+                          <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t.unpaid}</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 ))}
 
@@ -452,76 +486,10 @@ export function InvoiceFormModal({
                   <Plus className="h-5 w-5" aria-hidden="true" />
                   <span>{t.addItem}</span>
                 </button>
-              </div>
-            )}
 
-            {/* STEP 3: Price, Status & Save */}
-            {step === 3 && (
-              <div className="animate-slide-up space-y-4">
-                {items.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="space-y-4 rounded-3xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        {item.truck_plate} · {item.goods_type}
-                      </p>
-                      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                        {provinceName(item.origin_province_id)} →{' '}
-                        {provinceName(item.destination_province_id)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-300">
-                        {t.fee} ({currency === 'USD' ? '$ USD' : '៛ KHR'})
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        required
-                        pattern="^\d{1,13}(\.\d{1,2})?$"
-                        placeholder={currency === 'KHR' ? '480000' : '220'}
-                        value={item.fee}
-                        onChange={(e) => updateItem(idx, 'fee', e.target.value)}
-                        className="min-h-[58px] w-full rounded-2xl border border-slate-300 bg-white px-4 text-2xl font-extrabold tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-
-                    {/* Clear Paid (green check) vs Unpaid (orange clock) big toggle */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => updateItem(idx, 'is_paid', true)}
-                        className={`flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold transition-all ${
-                          item.is_paid
-                            ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
-                            : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
-                        }`}
-                      >
-                        <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-                        <span>{t.paid}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateItem(idx, 'is_paid', false)}
-                        className={`flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold transition-all ${
-                          !item.is_paid
-                            ? 'border-orange-500 bg-orange-500 text-white shadow-sm'
-                            : 'border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300'
-                        }`}
-                      >
-                        <Clock className="h-5 w-5" aria-hidden="true" />
-                        <span>{t.unpaid}</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-
-                <div className="accent-soft-bg flex items-center justify-between rounded-3xl px-5 py-4">
+                <div className="accent-soft-bg flex items-center justify-between gap-2 rounded-3xl px-5 py-4">
                   <span className="text-base font-bold">{t.grandTotal}</span>
-                  <span className="text-2xl font-extrabold tabular-nums">
+                  <span className="truncate text-xl font-extrabold tabular-nums sm:text-2xl">
                     {formatNativeMoney(grandTotal.toFixed(2), currency, lang)}
                   </span>
                 </div>
@@ -530,7 +498,7 @@ export function InvoiceFormModal({
           </div>
 
           {/* Footer actions */}
-          <div className="pb-safe flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="pb-safe flex items-center justify-between gap-2.5 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:gap-3 sm:px-5 sm:py-4">
             {step > 1 ? (
               <button
                 type="button"
@@ -550,7 +518,7 @@ export function InvoiceFormModal({
               </button>
             )}
 
-            {step < 3 ? (
+            {step < 2 ? (
               <button
                 type="button"
                 onClick={goNext}

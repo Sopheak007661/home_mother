@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class AppearanceSetting extends Model
 {
@@ -54,12 +55,26 @@ class AppearanceSetting extends Model
         'accent_color',
         'theme_mode',
         'background_image_path',
+        'app_logo_path',
+        'app_logo_version',
         'updated_by',
     ];
 
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Safely check whether the app logo migration columns exist on the database table.
+     */
+    public static function hasLogoColumns(): bool
+    {
+        try {
+            return Schema::hasColumns('appearance_settings', ['app_logo_path', 'app_logo_version']);
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

@@ -2,8 +2,12 @@
   "name": "home-mother",
   "private": true,
   "scripts": {
+    "postinstall": "test -x Frontend/vite-project/node_modules/.bin/vite || npm --prefix Frontend/vite-project install --no-audit --no-fund",
+    "predev": "test -x Frontend/vite-project/node_modules/.bin/vite || npm --prefix Frontend/vite-project install --no-audit --no-fund",
     "dev": "npm --prefix Frontend/vite-project run dev",
+    "prebuild": "test -x Frontend/vite-project/node_modules/.bin/vite || npm --prefix Frontend/vite-project install --no-audit --no-fund",
     "build": "npm --prefix Frontend/vite-project run build",
+    "prelint": "test -x Frontend/vite-project/node_modules/.bin/oxlint || npm --prefix Frontend/vite-project install --no-audit --no-fund",
     "lint": "npm --prefix Frontend/vite-project run lint",
     "preview": "npm --prefix Frontend/vite-project run preview"
   }
